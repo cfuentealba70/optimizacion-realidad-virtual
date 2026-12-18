@@ -513,7 +513,10 @@ kit.narrar = (id) => { if (!SIN_NARRACION) narrador.reproducir(id); };
 // Dos columnas (optimización y razón de cambio) en el orden de la guía, la plaza arriba y, abajo, la narración y el botón
 // que devuelve los tableros a su lugar. El menú también se puede tomar y mover con los mandos.
 let menuVR = null;
-const MENU_POS = new THREE.Vector3(-0.55, 1.05, -0.45), MENU_ROT = new THREE.Euler(-0.5, 0.75, 0.0, 'YXZ');
+// El menú va a la izquierda, a 112° de la vista y a 1 m, bajo la línea de los ojos e inclinado hacia ellos. Los paneles de
+// las estaciones llegan hasta unos 92° a la izquierda (autos y río), así que el menú no tapa ninguno al entrar.
+const MENU_ANG = THREE.MathUtils.degToRad(112);
+const MENU_POS = new THREE.Vector3(-Math.sin(MENU_ANG), 0.7, -Math.cos(MENU_ANG)), MENU_ROT = new THREE.Euler(-0.62, MENU_ANG, 0.0, 'YXZ');
 function crearMenuVR() {
   const PPM = 760, W = Math.round(0.84 * PPM);
   const col = { optimizacion: [], razon: [] };

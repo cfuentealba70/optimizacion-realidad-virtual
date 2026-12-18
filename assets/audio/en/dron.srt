@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:09,491
+In this land survey, a drone carrying a prism rises vertically at two meters per second, from a pad twenty meters away from a total station.
+
+2
+00:00:09,441 --> 00:00:15,385
+The telescope of the station, one and a half meters above the ground, tracks the drone.
+
+3
+00:00:15,385 --> 00:00:18,856
+The red line is the line of sight between them.
+
+4
+00:00:18,856 --> 00:00:26,728
+Together with the twenty meters of horizontal distance and the height of the drone above the telescope, it forms a right triangle.
+
+5
+00:00:26,728 --> 00:00:36,050
+The problem asks how fast the distance grows, and how fast the telescope turns, when the drone is sixteen point five meters above the ground.
+
+6
+00:00:36,050 --> 00:00:41,063
+Play the flight or move the time, and watch the slope of the curve on the graph.
+
+7
+00:00:41,063 --> 00:00:49,069
+With Go to z equals sixteen point five meters you reach the instant of the problem, and with Reveal answer you check your results.
+

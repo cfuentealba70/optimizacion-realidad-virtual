@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:06,725
+Esta canaleta recoge el agua lluvia del techo de la bodega y la lleva a la cisterna del Ejemplo tres.
+
+2
+00:00:06,675 --> 00:00:16,037
+Se fabrica con una plancha galvanizada de treinta centímetros de ancho, doblada en tres partes de diez centímetros: el fondo y dos costados.
+
+3
+00:00:16,037 --> 00:00:25,904
+Cada costado se abre equis centímetros hacia afuera y sube hache centímetros, y como mide siempre diez, equis al cuadrado más hache al cuadrado es cien.
+
+4
+00:00:25,904 --> 00:00:31,050
+La sección es un trapecio, y su área indica cuánta agua puede conducir.
+
+5
+00:00:31,050 --> 00:00:40,359
+Arrastra la esfera naranja del perfil ampliado, el punto del gráfico o el deslizador, y mira cómo cambian la forma de la canaleta y el área.
+
+6
+00:00:40,359 --> 00:00:45,917
+Compara también los extremos, con equis igual a cero y con equis igual a diez.
+
+7
+00:00:45,917 --> 00:00:52,247
+Cuando creas haber encontrado el máximo, compruébalo con Ir al óptimo o con Revelar solución.
+

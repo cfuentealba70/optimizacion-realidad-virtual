@@ -29,6 +29,19 @@ Un problema entra al mundo cuando su contexto se puede ver y manipular a escala 
 | Ejercicio 2.4 | Depósito cónico que se llena | **Estación «Depósito cónico»** |
 | Ejercicio 2.5 | Dos autos hacia un cruce | **Estación «Dos autos hacia el cruce»** |
 
+## Problemas complementarios
+
+Cuatro estaciones más proponen problemas que no están en la guía. Cada uno ocurre en otra faena de la misma obra y retoma un modelo que ya se trabajó en una estación, de modo que el paso de un problema a otro se vea en el terreno.
+
+| Problema | Contexto | Vínculo |
+|---|---|---|
+| Complementario 1 | **Canaleta de mayor caudal**: una plancha de 30 cm doblada en tres partes de 10 cm | Ejemplo 3: la canaleta de la bodega lleva el agua lluvia a la cisterna |
+| Complementario 2 | **Escalera sobre el muro**: la escalera más corta que pasa sobre un muro y llega a la fachada | Ejercicio 2.2: la misma escalera apoyada en una casa, ahora como problema de optimización |
+| Complementario 3 | **Balde con roldana**: un obrero se aleja con la cuerda y el balde sube | Ejercicios 1.6 y 2.2: un triángulo rectángulo cuyo cateto horizontal crece |
+| Complementario 4 | **Dron y estación total**: un dron sube en vertical y el anteojo lo sigue | Ejemplos 6 y 7 y Ejercicio 2.2: una distancia y un ángulo que cambian a la vez |
+
+En las estaciones de razón de cambio la derivada que pide el enunciado queda oculta hasta activar «Revelar respuesta», igual que en las de la guía.
+
 ## Modelos y respuestas
 
 **Cisterna (Ejemplo 3).** C(x, h) = 100x² + 400xh + 200x² con x²h = 12.000 dm³, de modo que C(x) = 300x² + 4.800.000/x para x > 0. C′(x) = 600x − 4.800.000/x² se anula en x = 20 dm, con h = 30 dm y C = $360.000. C″(20) > 0.
@@ -52,6 +65,20 @@ Un problema entra al mundo cuando su contexto se puede ver y manipular a escala 
 **Depósito cónico (Ejercicio 2.4).** r = 1,5h y V = (3π/4)h³, así que (9π/4)h²·dh/dt = c − 1. Para dh/dt = 4 m/s en h = 1 m, c = 1 + 9π ≈ 29,27 m³/s.
 
 **Dos autos (Ejercicio 2.5).** s·ds/dt = x·dx/dt + y·dy/dt con x = 0,2 km, y = 0,15 km, s = 0,25 km, dx/dt = −90 km/h y dy/dt = −60 km/h: ds/dt = −108 km/h.
+
+**Canaleta (complementario 1).** Cada costado de 10 cm se abre x cm hacia afuera y sube h = √(100 − x²) cm, así que la sección es un trapecio de área A(x) = (10 + x)·√(100 − x²) para 0 ≤ x ≤ 10. A′(x) = (100 − 10x − 2x²)/√(100 − x²) se anula en x = 5 cm, con h = 5√3 ≈ 8,66 cm y A = 75√3 ≈ 129,90 cm². Los costados quedan a 60° de la horizontal. Los extremos valen A(0) = 100 cm² (sección rectangular) y A(10) = 0.
+
+**Escalera sobre el muro (complementario 2).** El muro mide a = 2,7 m y está a b = 0,8 m de la fachada. Si el pie de la escalera queda a x m del muro, por semejanza de triángulos la escalera mide L(x) = (1 + b/x)·√(x² + a²) y toca la fachada a la altura a(x + b)/x. L′(x) = (x³ − a²b)/(x²·√(x² + a²)) se anula en x = ∛(a²b) = 1,8 m, con L ≈ 4,69 m, altura 3,90 m y tan θ = 1,5 (θ ≈ 56,3°). L crece sin límite cuando x → 0⁺ y cuando x crece, así que ese punto es el mínimo. Una escalera de 5 m alcanza.
+
+**Balde con roldana (complementario 3).** La roldana está a 7 m y el obrero toma la cuerda a 1 m del suelo, 6 m más abajo. Si se aleja x m de la vertical, el tramo inclinado mide ℓ = √(x² + 36) y el balde está a y = ℓ − 6 m del suelo. Con dx/dt = 0,5 m/s: dy/dt = dℓ/dt = (x/ℓ)·dx/dt. En x = 4,5 m, ℓ = 7,5 m, y = 1,5 m y el balde sube a 0,3 m/s. La cuerda forma con la vertical el ángulo θ = arctan(x/6), que crece a dθ/dt = 6/(36 + x²)·dx/dt = 4/75 ≈ 0,053 rad/s.
+
+**Dron y estación total (complementario 4).** El dron despega a 20 m de la estación y sube a 2 m/s; el anteojo está a 1,5 m del suelo, así que el desnivel es y = z − 1,5 y la distancia es s = √(400 + y²). ds/dt = (y/s)·dz/dt y dθ/dt = 20/(400 + y²)·dz/dt. Cuando el dron está a z = 16,5 m, y = 15 m, s = 25 m, ds/dt = 1,2 m/s y el anteojo gira a 0,064 rad/s.
+
+## Tableros y escena
+
+En las gafas, el menú de estaciones, el panel y el gráfico de cada estación se pueden tomar con el botón lateral del mando, o con el gatillo sobre el asa que tienen debajo. Mientras se sostienen siguen al rayo y quedan de frente a los ojos; el joystick del mismo mando los acerca o aleja y cambia su tamaño. «Recolocar tableros», en el menú, los devuelve a su lugar.
+
+El depósito cónico se ve completo. Su manto es translúcido para que se vea el agua; el botón «Manto» del panel lo alterna entre translúcido y acero.
 
 ## Observaciones sobre el texto de la guía
 

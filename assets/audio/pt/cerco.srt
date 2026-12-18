@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:04,105
+Este problema retoma a escada do Exercício dois ponto dois.
+
+2
+00:00:04,055 --> 00:00:15,664
+Para trocar o vidro da janela do segundo andar, a escada deve passar sobre um muro de dois vírgula sete metros de altura, que está a oitenta centímetros da fachada, e se apoiar na casa.
+
+3
+00:00:15,664 --> 00:00:19,561
+A variável xis é a distância entre o pé da escada e o muro.
+
+4
+00:00:19,561 --> 00:00:24,827
+Arraste a esfera laranja do pé, o ponto do gráfico ou o controle deslizante.
+
+5
+00:00:24,827 --> 00:00:31,103
+Perto do muro a escada fica quase vertical e muito alta; longe do muro fica quase deitada.
+
+6
+00:00:31,103 --> 00:00:33,324
+Nos dois casos ela fica longa.
+
+7
+00:00:33,324 --> 00:00:40,904
+Os triângulos semelhantes, que você pode mostrar ou ocultar, relacionam o trecho antes do muro com o trecho depois do muro.
+
+8
+00:00:40,904 --> 00:00:46,582
+Procure a escada mais curta e confira com Ir ao ótimo ou com Revelar solução.
+

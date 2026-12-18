@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:06,353
+Nesta obra, um operário sobe um balde de argamassa com uma roldana presa a sete metros de altura.
+
+2
+00:00:06,303 --> 00:00:13,936
+Ele segura a corda a um metro do chão e caminha para trás, afastando-se da vertical da roldana a meio metro por segundo.
+
+3
+00:00:13,936 --> 00:00:21,023
+A partir das suas mãos, a corda e a roldana formam um triângulo retângulo com um cateto vertical de seis metros.
+
+4
+00:00:21,023 --> 00:00:24,295
+O que a corda aumenta desse lado é o que o balde sobe.
+
+5
+00:00:24,295 --> 00:00:29,640
+Reproduza a animação ou mova o tempo, e repare que o balde parte quase parado.
+
+6
+00:00:29,640 --> 00:00:34,015
+No gráfico da altura, a inclinação da curva é a rapidez do balde.
+
+7
+00:00:34,015 --> 00:00:39,481
+Com Ir para xis igual a quatro vírgula cinco metros você chega ao instante do problema.
+
+8
+00:00:39,481 --> 00:00:44,414
+As rapidezes ficam ocultas até que você ative Revelar resposta.
+

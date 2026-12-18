@@ -1265,7 +1265,7 @@ export default {
         { etiqueta: 'cable z', valor: () => `${kit.num(M.z(s.x), 2)} pies`, color: '#c9a7ff' },
         { etiqueta: 'largo W = y + z', valor: () => `${kit.num(M.largo(s.x), 2)} pies`, color: '#6fe3a2' },
         { etiqueta: 'W en metros', valor: () => enM(M.largo(s.x)), color: '#6fe3a2' },
-        { etiqueta: 'pendiente W′(x)', valor: () => kit.num(M.derivada(s.x), 3), color: '#e8eef4' },
+        { etiqueta: 'pendiente W′(x)', valor: () => (s.revelar ? kit.num(M.derivada(s.x), 3) : '? (revela)'), color: '#e8eef4' },
       ],
       deslizadores: [{ etiqueta: 'Distancia x de la estaca al poste de 12 pies', min: 0, max: 30, paso: 0.1, get: () => s.x, set: (v) => fijarX(v), formato: (v) => `${kit.num(v, 1)} pies` }],
       botones: [

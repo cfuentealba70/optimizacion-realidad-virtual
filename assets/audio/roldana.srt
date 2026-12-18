@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:07,018
+En esta obra, un obrero sube un balde de mortero con una roldana amarrada a siete metros de altura.
+
+2
+00:00:06,968 --> 00:00:14,960
+Toma la cuerda a un metro del suelo y camina hacia atrás, alejándose de la vertical de la roldana a medio metro por segundo.
+
+3
+00:00:14,960 --> 00:00:22,513
+Desde sus manos, la cuerda y la roldana forman un triángulo rectángulo con un cateto vertical de seis metros.
+
+4
+00:00:22,513 --> 00:00:26,755
+Lo que la cuerda se alarga de ese lado es lo que sube el balde.
+
+5
+00:00:26,755 --> 00:00:32,659
+Reproduce la animación o mueve el tiempo, y fíjate en que el balde parte casi quieto.
+
+6
+00:00:32,659 --> 00:00:37,885
+En el gráfico de la altura, la pendiente de la curva es la rapidez del balde.
+
+7
+00:00:37,885 --> 00:00:43,111
+Con Ir a equis igual a cuatro coma cinco metros llegas al instante del problema.
+
+8
+00:00:43,111 --> 00:00:47,579
+Las rapideces quedan ocultas hasta que actives Revelar respuesta.
+

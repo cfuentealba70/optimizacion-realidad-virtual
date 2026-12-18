@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:06,738
+This gutter collects rainwater from the roof of the storage shed and carries it to the cistern of Example three.
+
+2
+00:00:06,688 --> 00:00:15,119
+It is made from a galvanized sheet thirty centimeters wide, bent into three parts of ten centimeters: the bottom and two sides.
+
+3
+00:00:15,119 --> 00:00:25,172
+Each side opens x centimeters outward and rises h centimeters, and since it always measures ten, x squared plus h squared equals one hundred.
+
+4
+00:00:25,172 --> 00:00:31,196
+The cross-section is a trapezoid, and its area tells how much water the gutter can carry.
+
+5
+00:00:31,196 --> 00:00:39,920
+Drag the orange sphere on the enlarged profile, the point on the graph or the slider, and watch how the shape of the gutter and the area change.
+
+6
+00:00:39,920 --> 00:00:45,611
+Also compare the endpoints, with x equal to zero and with x equal to ten.
+
+7
+00:00:45,611 --> 00:00:51,329
+When you think you have found the maximum, check it with Go to optimum or with Reveal solution.
+

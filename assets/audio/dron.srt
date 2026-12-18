@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:10,781
+En este levantamiento topográfico, un dron con un prisma sube en vertical a dos metros por segundo, desde una plataforma que está a veinte metros de una estación total.
+
+2
+00:00:10,731 --> 00:00:16,023
+El anteojo de la estación, a un metro y medio del suelo, sigue al dron.
+
+3
+00:00:16,023 --> 00:00:19,295
+La línea roja es la visual entre ambos.
+
+4
+00:00:19,295 --> 00:00:26,542
+Con los veinte metros de distancia horizontal y la altura del dron sobre el anteojo, forma un triángulo rectángulo.
+
+5
+00:00:26,542 --> 00:00:36,236
+El problema pregunta con qué rapidez crece la distancia, y con qué rapidez gira el anteojo, cuando el dron está a dieciséis coma cinco metros del suelo.
+
+6
+00:00:36,236 --> 00:00:41,928
+Reproduce el vuelo o mueve el tiempo, y mira la pendiente de la curva en el gráfico.
+
+7
+00:00:41,928 --> 00:00:50,438
+Con Ir a zeta igual a dieciséis coma cinco metros llegas al instante del problema, y con Revelar respuesta compruebas tus resultados.
+

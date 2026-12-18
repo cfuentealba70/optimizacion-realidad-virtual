@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:04,491
+This problem returns to the ladder of Exercise two point two.
+
+2
+00:00:04,441 --> 00:00:15,797
+To replace the glass of the second-floor window, the ladder must pass over a wall two point seven meters high, standing eighty centimeters from the façade, and lean on the house.
+
+3
+00:00:15,797 --> 00:00:20,478
+The variable x is the distance between the foot of the ladder and the wall.
+
+4
+00:00:20,478 --> 00:00:25,332
+Drag the orange sphere at the foot, the point on the graph or the slider.
+
+5
+00:00:25,332 --> 00:00:32,273
+Close to the wall the ladder is almost vertical and very tall; far from the wall it is almost lying down.
+
+6
+00:00:32,273 --> 00:00:35,199
+In both cases it turns out long.
+
+7
+00:00:35,199 --> 00:00:42,406
+The similar triangles, which you can show or hide, relate the part before the wall to the part after the wall.
+
+8
+00:00:42,406 --> 00:00:47,739
+Look for the shortest ladder and check it with Go to optimum or with Reveal solution.
+

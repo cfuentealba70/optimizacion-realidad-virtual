@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:04,571
+Este problema retoma la escalera del Ejercicio dos punto dos.
+
+2
+00:00:04,521 --> 00:00:16,768
+Para cambiar el vidrio de la ventana del segundo piso, la escalera debe pasar sobre un muro de dos coma siete metros de alto, que está a ochenta centímetros de la fachada, y apoyarse en la casa.
+
+3
+00:00:16,768 --> 00:00:21,382
+La variable equis es la distancia entre el pie de la escalera y el muro.
+
+4
+00:00:21,382 --> 00:00:26,795
+Arrastra la esfera naranja del pie, el punto del gráfico o el deslizador.
+
+5
+00:00:26,795 --> 00:00:33,324
+Cerca del muro la escalera queda casi vertical y muy alta; lejos del muro queda casi tendida.
+
+6
+00:00:33,324 --> 00:00:36,077
+En los dos casos resulta larga.
+
+7
+00:00:36,077 --> 00:00:44,109
+Los triángulos semejantes, que puedes mostrar u ocultar, relacionan el tramo antes del muro con el tramo después del muro.
+
+8
+00:00:44,109 --> 00:00:49,534
+Busca la escalera más corta y compruébala con Ir al óptimo o con Revelar solución.
+

@@ -126,6 +126,67 @@ export const AUTOS = {
   respuesta() { return -108; }, // km/h
 };
 
+// ---------------------------------------------------------------- Problemas complementarios (vinculados con los de la guía)
+
+// Complementario 1 (vinculado con el Ejemplo 3). Canaleta de aguas lluvias que llena la cisterna: una plancha de 30 cm se dobla
+// en tres partes de 10 cm. Cada costado se abre x cm hacia afuera y sube h cm, con x² + h² = 10². La sección es un trapecio:
+// A(x, h) = (10 + x)·h  =>  A(x) = (10 + x)·√(100 − x²),  0 ≤ x ≤ 10.  Máximo en x = 5 (costados a 60°), A = 75√3 ≈ 129,9 cm².
+export const CANALETA = {
+  L: 10,
+  h(x) { return Math.sqrt(Math.max(0, this.L * this.L - x * x)); },
+  areaXH(x, h) { return (this.L + x) * h; },
+  area(x) { return this.areaXH(x, this.h(x)); },
+  derivada(x) { const h = this.h(x); return h === 0 ? -Infinity : h - (x * (this.L + x)) / h; }, // = (100 − 10x − 2x²)/h
+  angulo(x) { return Math.acos(Math.min(1, x / this.L)); },            // ángulo del costado con la horizontal
+  optimo() { const x = this.L / 2; return { x, h: this.h(x), area: this.area(x), angulo: this.angulo(x) }; },
+  extremos() { return { x0: this.area(0), x10: this.area(this.L) }; },  // 100 cm² y 0 cm²
+};
+
+// Complementario 2 (vinculado con el Ejercicio 2.2). Escalera más corta que pasa sobre un muro de a = 2,7 m de alto, a b = 0,8 m
+// de la fachada, y se apoya en ella. Pie de la escalera a x m del muro: u = √(x² + a²) hasta el muro y v = b·u/x desde el muro
+// hasta la fachada (triángulos semejantes).  L(x, u) = u + b·u/x  =>  L(x) = (1 + b/x)·√(x² + a²),  x > 0.  Mínimo en x = ∛(a²b) = 1,8 m.
+export const CERCO = {
+  a: 2.7, b: 0.8,
+  u(x) { return Math.hypot(x, this.a); },
+  largo(x) { return (1 + this.b / x) * this.u(x); },
+  derivada(x) { return (x ** 3 - this.a * this.a * this.b) / (x * x * this.u(x)); },
+  altura(x) { return (this.a * (x + this.b)) / x; },                    // donde toca la fachada
+  angulo(x) { return Math.atan2(this.a, x); },
+  optimo() { const x = Math.cbrt(this.a * this.a * this.b); return { x, largo: this.largo(x), altura: this.altura(x), angulo: this.angulo(x) }; }, // x = 1,8, L ≈ 4,687
+};
+
+// Complementario 3 (vinculado con el Ejercicio 1.6 y el 2.2). Un obrero sube un balde con una roldana a 7 m de altura: la cuerda
+// pasa por la roldana y baja hasta sus manos, a 1 m del suelo (6 m más abajo). Camina alejándose a 0,5 m/s desde la vertical
+// de la roldana. Con ℓ = √(x² + 36), el balde está a y = ℓ − 6 m del suelo:  dy/dt = (x/ℓ)·dx/dt.  Instante: x = 4,5 m (ℓ = 7,5).
+export const ROLDANA = {
+  P: 7, D: 6, v: 0.5,
+  x(t) { return this.v * t; },
+  l(t) { return Math.hypot(this.x(t), this.D); },
+  y(t) { return this.l(t) - this.D; },
+  dydt(t) { return (this.x(t) / this.l(t)) * this.v; },
+  angulo(t) { return Math.atan2(this.x(t), this.D); },                  // de la cuerda con la vertical
+  dthdt(t) { return (this.D / (this.D ** 2 + this.x(t) ** 2)) * this.v; },
+  instante: 9, // x = 4,5 m
+  fin: 16,     // x = 8 m: el balde llega a la losa del segundo piso (4 m)
+  respuesta() { return { dydt: 0.3, y: 1.5, dthdt: 4 / 75 }; }, // dθ/dt = 6/56,25 · 0,5 ≈ 0,0533 rad/s
+};
+
+// Complementario 4 (vinculado con los Ejemplos 6 y 7 y el Ejercicio 2.2). Un dron sube en vertical a 2 m/s desde el suelo, a 20 m de
+// una estación total cuyo anteojo está a 1,5 m de altura. Con y = altura del dron sobre el anteojo: s² = 20² + y², tan θ = y/20.
+// ds/dt = (y/s)·dy/dt,  dθ/dt = 20/(400 + y²)·dy/dt.  Instante: dron a 16,5 m del suelo (y = 15, s = 25).
+export const DRON = {
+  d: 20, h0: 1.5, v: 2,
+  z(t) { return this.v * t; },                       // altura del dron sobre el suelo
+  y(t) { return this.z(t) - this.h0; },
+  s(t) { return Math.hypot(this.d, this.y(t)); },
+  dsdt(t) { return (this.y(t) / this.s(t)) * this.v; },
+  angulo(t) { return Math.atan2(this.y(t), this.d); },
+  dthdt(t) { return (this.d / (this.d ** 2 + this.y(t) ** 2)) * this.v; },
+  instante: 8.25, // z = 16,5 m
+  fin: 15,        // z = 30 m
+  respuesta() { return { dsdt: 1.2, dthdt: 0.064 }; },
+};
+
 // Cifras con el formato del idioma de la interfaz (es-CL: 1.024,5 · en-US: 1,024.5 · pt-BR: 1.024,5).
 // src/common/i18n.js deja el código regional en globalThis.__g4Locale; sin él (pruebas), se usa es-CL.
 const locale = () => globalThis.__g4Locale || 'es-CL';

@@ -133,16 +133,25 @@ export function createApp(opts = {}) {
     for (const fn of updaters) fn(dt, time);
     if (billboards.size) {
       camera.getWorldPosition(camPos);
-      for (const b of billboards) b.lookAt(camPos);
+      // solo las que se ven: las estaciones ocultas no gastan en girar sus rótulos
+      for (const b of billboards) {
+        let o = b, ver = true;
+        while (o) { if (!o.visible) { ver = false; break; } o = o.parent; }
+        if (ver) b.lookAt(camPos);
+      }
     }
     // una página puede repartir el lienzo en varias vistas cuando no hay sesión de realidad virtual
     if (app.renderizar && !renderer.xr.isPresenting) app.renderizar(renderer, scene, camera);
     else renderer.render(scene, camera);
   }
   renderer.setAnimationLoop((t, f) => frame(t, f));
-  // Algunos entornos (pestañas ocultas) detienen requestAnimationFrame: respaldo con temporizador
+  // Algunos entornos (pestañas ocultas, vistas previas) detienen requestAnimationFrame: respaldo con temporizador.
+  // En una pestaña oculta solo lo usan las páginas de prueba (?rev, ?solo, ?ui); las demás no gastan dibujando.
+  const deRespaldo = typeof location !== 'undefined' && /[?&](rev|solo|ui)=/.test(location.search);
   setInterval(() => {
-    if (!renderer.xr.isPresenting && performance.now() - lastFrame > 700) frame(performance.now(), null, 1 / 30);
+    if (renderer.xr.isPresenting || performance.now() - lastFrame <= 700) return;
+    if (document.visibilityState === 'hidden' && !deRespaldo) return;
+    frame(performance.now(), null, 1 / 30);
   }, 120);
 
   window.addEventListener('resize', () => app.resize());

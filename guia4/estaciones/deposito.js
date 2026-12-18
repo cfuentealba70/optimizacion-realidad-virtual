@@ -4,7 +4,7 @@ import { DEPOSITO as M } from '../../src/math/guia4.js';
 
 const YV = 2.4;                        // altura del vértice sobre el suelo
 const YB = YV + M.H;                   // altura del borde del cono (12,4 m)
-const CORTE = (70 * Math.PI) / 180;    // medio ángulo del corte frontal que deja ver el agua
+const A_R = 0.55;                      // dirección (desde el frente, hacia la derecha) en que se dibujan los radios r y R
 const TAU = Math.PI * 2;
 const RC = 15.25;                      // radio del anillo de columnas
 const ESP = 0.072;                     // espesor de la chapa medido en horizontal
@@ -48,7 +48,7 @@ export default {
 
     // Revisión: rev=t:4 detiene el reloj del volante y de las miradas, rev=gira:1 hace girar el volante y rev=h:2 fija el nivel
     const REV = new URLSearchParams((new URLSearchParams(location.search).get('rev') || '').replace(/:/g, '=').replace(/,/g, '&'));
-    const s = { c: 12, h: 3, vel: 4, simular: false, revelar: false, cambio: 1, ultimo: 0, cambioC: 1, ultimoC: 0, refresco: 0, refrescoC: 0 };
+    const s = { c: 12, h: 3, vel: 4, simular: false, revelar: false, translucido: REV.get('manto') !== 'acero', cambio: 1, ultimo: 0, cambioC: 1, ultimoC: 0, refresco: 0, refrescoC: 0 };
     if (REV.has('h')) s.h = Math.min(M.H, Math.max(0.2, Number(REV.get('h')) || s.h));
     const anim = { t: 0, phi: s.c * 0.35, phiObj: s.c * 0.35, giro: 0 };
 
@@ -125,7 +125,6 @@ export default {
     };
     const torno = (r0, y0, r1, y1, mat, { seg = 120, a0 = 0, da = TAU, padre = esc, sombra = true } = {}) =>
       kit.malla(new THREE.LatheGeometry([new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y1)], seg, a0, da), mat, { padre, sombra });
-    const SECTOR = { a0: CORTE, da: TAU - 2 * CORTE };
 
     // ------------------------------------------------------------ texturas de lienzo
     const lienzo = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -186,7 +185,11 @@ export default {
     chapa.roughnessMap = null; chapa.roughness = 0.62; chapa.map = planchas;
     const chapaInt = kit.mat('metal', { repeat: [18, 1], color: 0xc8d2d2, metalness: 0.02, normalScale: 0.12 }); // revestimiento interior
     chapaInt.roughnessMap = null; chapaInt.roughness = 0.7; chapaInt.map = planchas.clone(); chapaInt.map.repeat.set(18, -1);
-    const corteMat = sinSombra(new THREE.MeshStandardMaterial({ color: 0xc0573e, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide }));   // canto cortado
+    // manto exterior: el mismo acero pintado, con su propio material para poder verlo translúcido y mostrar el agua por dentro
+    const manto = chapa.clone(); manto.map = planchas;
+    const aplicarManto = () => {
+      manto.transparent = s.translucido; manto.opacity = s.translucido ? 0.24 : 1; manto.depthWrite = !s.translucido; manto.needsUpdate = true;
+    };
     const acero = pint('#8b979d', { oxido: 0.7, polvo: 0.6 }, 0.6, 0.25);
     const amarillo = pint('#d9a52a', { oxido: 0.35, saltos: 1 }, 0.5, 0.15);
     amarillo.side = THREE.DoubleSide; // el zócalo del pasillo es una lámina abierta
@@ -343,7 +346,7 @@ export default {
         for (const lado of [-1, 1]) pieza(cajaG(0.012, 0.3, 0.2), acero, mtx(px + Math.cos(a) * lado * 0.1, 0.81, pz - Math.sin(a) * lado * 0.1, 0, a, 0)); // cartelas
       }
     }
-    // vigas horizontales entre columnas: los tres vanos de adelante quedan como pórticos libres para que no tapen el corte
+    // vigas horizontales entre columnas: los tres vanos de adelante quedan como pórticos libres para que no tapen la vista del cono
     for (const y of [4.6, 8.4]) angCol.forEach((a, k) => { if (k === 0 || k >= 6) return; viga(pol(a, RC, y), pol(angCol[(k + 1) % 8], RC, y), 0.3, 0.2, acero); });
     // diagonales en cruz solo en los vanos de los costados y de atrás
     {
@@ -362,25 +365,17 @@ export default {
     torno(15.0, YB - 0.03, 15.0, Y_VIGA, acero);
     torno(15.0, Y_VIGA, 15.5, Y_VIGA, acero);
 
-    // ------------------------------------------------------------ manto cónico de acero con el corte frontal
-    torno(15.0, YB, 0.3, YV + 0.2, chapaInt, SECTOR);                 // cara interior
-    torno(0.3 + ESP, YV + 0.2, 15.0 + ESP, YB, chapa, SECTOR);        // cara exterior
-    torno(15.0 + ESP, YB, 15.0, YB, chapa, SECTOR);                   // canto superior
+    // ------------------------------------------------------------ manto cónico de acero, completo
+    // Por defecto el manto exterior se ve translúcido para seguir el agua dentro del cono; con «Manto: acero» queda opaco.
+    // Desde afuera, la cara interior solo se ve en el lado de atrás (la de adelante mira hacia el eje): hace de fondo.
+    torno(15.0, YB, 0.3, YV + 0.2, chapaInt);                         // cara interior
+    torno(0.3 + ESP, YV + 0.2, 15.0 + ESP, YB, manto);                // cara exterior
+    torno(15.0 + ESP, YB, 15.0, YB, chapa);                           // canto superior
     for (const y of [YV + 3.6, YV + 7.0]) {                            // anillos rigidizadores
       const r = 1.5 * (y - YV) + ESP;
-      torno(r + 0.17, y + 0.012, r, y + 0.012, chapa, SECTOR);
-      torno(r, y - 0.012, r + 0.17, y - 0.012, chapa, SECTOR);
-      torno(r + 0.17, y - 0.012, r + 0.17, y + 0.012, chapa, SECTOR);
-    }
-    {
-      const pc = [];
-      for (const a of [CORTE, TAU - CORTE]) {
-        const sa = Math.sin(a), ca = Math.cos(a);
-        const ib = [sa * 0.3, YV + 0.2, ca * 0.3], it = [sa * 15, YB, ca * 15], ot = [sa * (15 + ESP), YB, ca * (15 + ESP)], ob = [sa * (0.3 + ESP), YV + 0.2, ca * (0.3 + ESP)];
-        pc.push(...ib, ...it, ...ot, ...ib, ...ot, ...ob);
-      }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pc, 3)); geo.computeVertexNormals();
-      kit.malla(geo, corteMat, { padre: esc });
+      torno(r + 0.17, y + 0.012, r, y + 0.012, chapa);
+      torno(r, y - 0.012, r + 0.17, y - 0.012, chapa);
+      torno(r + 0.17, y - 0.012, r + 0.17, y + 0.012, chapa);
     }
 
     // ------------------------------------------------------------ pasillo perimetral con baranda
@@ -502,7 +497,7 @@ export default {
     };
     {
       const n = 72, pos = [0, M.H, 0], uv = [0.5, 0.5], idx = [];
-      for (let i = 0; i <= n; i++) { const a = CORTE + ((TAU - 2 * CORTE) * i) / n; pos.push(Math.sin(a) * M.R, M.H, Math.cos(a) * M.R); uv.push(0.5 + Math.sin(a) * 0.5, 0.5 + Math.cos(a) * 0.5); }
+      for (let i = 0; i <= n; i++) { const a = (TAU * i) / n; pos.push(Math.sin(a) * M.R, M.H, Math.cos(a) * M.R); uv.push(0.5 + Math.sin(a) * 0.5, 0.5 + Math.cos(a) * 0.5); }
       for (let i = 1; i <= n; i++) idx.push(0, i, i + 1);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -511,14 +506,15 @@ export default {
       sup.renderOrder = 3;
     }
     {
-      // las dos caras del corte muestran la sección del agua: más clara arriba y más oscura en el fondo
-      const pos = [], col = [], hondo = [0.008, 0.05, 0.07], claro = [0.06, 0.24, 0.3];
-      for (const a of [CORTE, TAU - CORTE]) { pos.push(0, 0, 0, 0, M.H, 0, Math.sin(a) * M.R, M.H, Math.cos(a) * M.R); col.push(...hondo, ...claro, ...claro); }
+      // superficie lateral del agua, junto al revestimiento: se ve a través del manto translúcido, más oscura en el fondo
+      const n = 72, pos = [0, 0, 0], col = [0.015, 0.09, 0.15], idx = [], k = 0.994;
+      for (let i = 0; i <= n; i++) { const a = (TAU * i) / n; pos.push(Math.sin(a) * M.R * k, M.H, Math.cos(a) * M.R * k); col.push(0.09, 0.4, 0.55); }
+      for (let i = 1; i <= n; i++) idx.push(0, i + 1, i);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      geo.computeVertexNormals();
-      const caras = kit.malla(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.93, side: THREE.DoubleSide, emissive: 0x0d3a46, emissiveIntensity: 0.55, envMapIntensity: 1.4 }), { padre: aguaG, sombra: false });
-      caras.renderOrder = 2;
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const lado = kit.malla(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.78, depthWrite: false, emissive: 0x0f4a66, emissiveIntensity: 0.6, envMapIntensity: 1.4 }), { padre: aguaG, sombra: false });
+      lado.renderOrder = 2;
     }
     const celeste = new THREE.MeshBasicMaterial({ color: 0xbff0ff, toneMapped: false });
     const lineas = [kit.barra([0, 0, 0], [0, 1, 0], 0.03, celeste), kit.barra([0, 0, 0], [0, 1, 0], 0.03, celeste)];
@@ -823,9 +819,9 @@ export default {
     esc.add(cotaH, cotaR);
     const gris = sinSombra(matCota(0xdfe6ec));
     barra([-0.55, YV, 0.45], [-0.55, YB, 0.45], 0.025, gris);
-    barra([0, YB + 0.38, 0.12], [Math.sin(CORTE) * M.R, YB + 0.38, Math.cos(CORTE) * M.R + 0.12], 0.025, gris);
+    barra([0, YB + 0.38, 0], [Math.sin(A_R) * M.R, YB + 0.38, Math.cos(A_R) * M.R], 0.025, gris);
     const lH = kit.etiqueta('H = 10 m', 0.6, { bg: 'rgba(223,230,236,0.92)', color: '#16202a' }); lH.position.set(-2.1, YB - 1.4, 1.6);
-    const lRR = kit.etiqueta('R = 15 m', 0.6, { bg: 'rgba(223,230,236,0.92)', color: '#16202a' }); lRR.position.set(Math.sin(CORTE) * 9, YB + 1.1, Math.cos(CORTE) * 9 + 1.2);
+    const lRR = kit.etiqueta('R = 15 m', 0.6, { bg: 'rgba(223,230,236,0.92)', color: '#16202a' }); lRR.position.set(Math.sin(A_R) * 9, YB + 1.1, Math.cos(A_R) * 9);
     const lh = kit.etiqueta('h', 0.75, { bg: '#5cc8ff', color: '#08202c' });
     const lr = kit.etiqueta('r', 0.75, { bg: '#ffb347', color: '#1a1206' });
     const lc = kit.etiqueta('c', 0.7, { bg: '#7fd4c1', color: '#0b201b' });
@@ -855,9 +851,10 @@ export default {
       const h = s.h, k = h / M.H, r = M.radio(h), y = YV + h;
       aguaG.scale.setScalar(k);
       nrmSup.repeat.set(k * 9, k * 9);
-      [CORTE, TAU - CORTE].forEach((a, i) => kit.moverBarra(lineas[i], [0, y + 0.015, 0], [Math.sin(a) * r, y + 0.015, Math.cos(a) * r]));
+      kit.moverBarra(lineas[0], [0, y + 0.015, 0], [Math.sin(A_R) * r, y + 0.015, Math.cos(A_R) * r]);
+      lineas[1].visible = false;
       kit.moverBarra(cotaH, [0, YV, 0.45], [0, y, 0.45]);
-      kit.moverBarra(cotaR, [0, y + 0.2, 0.12], [Math.sin(CORTE) * r, y + 0.2, Math.cos(CORTE) * r + 0.12]);
+      kit.moverBarra(cotaR, [0, y + 0.2, 0], [Math.sin(A_R) * r, y + 0.2, Math.cos(A_R) * r]);
       asa.position.set(0, y, 0.45);
       const rj = radioChorro(s.c), yb = YV + Math.max(h, R_BOCA / 1.5);
       chorro.visible = rj > 0.02;
@@ -872,7 +869,7 @@ export default {
     function rotulos() {
       const h = s.h, r = M.radio(h);
       kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 2)} m`); lh.position.set(1.7, YV + Math.max(h / 2, 0.4), 2.6);
-      kit.cambiarEtiqueta(lr, `r = ${kit.num(r, 2)} m`); lr.position.set(Math.max(Math.sin(CORTE) * r * 0.5, 1.6) + 0.5, YV + h + 0.95, Math.cos(CORTE) * r * 0.5 + 2.2);
+      kit.cambiarEtiqueta(lr, `r = ${kit.num(r, 2)} m`); lr.position.set(Math.sin(A_R) * Math.max(r * 0.55, 2.2), YV + h + 0.95, Math.cos(A_R) * Math.max(r * 0.55, 2.2));
       kit.cambiarEtiqueta(lc, `c = ${kit.num(s.c, 2)} m³/s`);
     }
 
@@ -921,7 +918,9 @@ export default {
         { etiqueta: () => (s.simular ? '❚❚ Detener' : '▶ Simular'), tipo: 'interruptor', get: () => s.simular, set: (v) => simular(v) },
         { etiqueta: 'Ir a h = 1 m', accion: () => fijarH(1) },
         { etiqueta: 'Revelar', tipo: 'interruptor', get: () => s.revelar, set: (v) => { s.revelar = v; revelar(); } },
+        { etiqueta: () => (s.translucido ? 'Manto: translúcido' : 'Manto: acero'), tipo: 'interruptor', get: () => s.translucido, set: (v) => { s.translucido = v; aplicarManto(); panel.invalidate(); } },
       ],
+      botonesPorFila: 4,
       pie: () => (s.revelar
         ? 'Con h = 1 m y dh/dt = 4 m/s: c − 1 = (9π/4)·1²·4 = 9π, así que c = 1 + 9π ≈ 29,27 m³/s. La guía escribe cm³/s, pero con un depósito de 10 m esa unidad no es coherente: aquí se usa m³/s.'
         : 'Mueve c y h, arrastra la esfera celeste o activa Simular. Busca el caudal c con el que la curva dh/dt pasa por la guía de 4 m/s justo en h = 1 m.'),
@@ -1010,6 +1009,9 @@ export default {
     }
 
     consolidar();
+    // el manto translúcido se dibuja después del agua para teñirla, como una lámina delante
+    esc.traverse((o) => { if (o.material === manto) o.renderOrder = 5; });
+    aplicarManto();
     construir();
     for (let i = 0; i < 8; i++) personas(i < 2 ? 0.05 : 0); // quedan en pose y con las manos ajustadas
 
@@ -1028,6 +1030,7 @@ export default {
         { tipo: 'interruptor', etiqueta: () => (s.simular ? '❚❚ Detener' : '▶ Simular'), get: () => s.simular, set: (v) => simular(v) },
         { tipo: 'boton', etiqueta: 'Ir a h = 1 m', accion: () => fijarH(1) },
         { tipo: 'interruptor', etiqueta: 'Revelar', get: () => s.revelar, set: (v) => { s.revelar = v; revelar(); } },
+        { tipo: 'interruptor', etiqueta: () => (s.translucido ? 'Manto: translúcido' : 'Manto: acero'), get: () => s.translucido, set: (v) => { s.translucido = v; aplicarManto(); panel.invalidate(); } },
       ],
       actualizar(dt) {
         tiempo += dt; anim.t += dt;

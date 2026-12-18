@@ -35,6 +35,11 @@ const LAYOUT = [
   { id: 'deposito', pos: [-68, 22], yaw: 1.35 },
   { id: 'autos', pos: [150, 110], yaw: 0 },
   { id: 'rio', pos: [-58, -44], yaw: 0.92 },
+  // problemas complementarios, vinculados con los de la guía
+  { id: 'canaleta', pos: [-56, -12], yaw: 1.36 },
+  { id: 'cerco', pos: [74, -46], yaw: -1.015 },
+  { id: 'roldana', pos: [32, 64], yaw: -2.678 },
+  { id: 'dron', pos: [84, 28], yaw: -1.893 },
 ];
 const PLAZA = { pos: [0, 0], yaw: Math.PI };
 const PARAMS0 = new URLSearchParams(location.search);
@@ -269,57 +274,165 @@ const PARAMS = new URLSearchParams(location.search);
 const VR_REVISION = PARAMS.get('vr') === '1';
 const enVR = () => renderer.xr.isPresenting || VR_REVISION;
 
-async function cargarEstaciones() {
-  const solo = PARAMS.get('solo') === '1', soloUna = solo ? PARAMS.get('estacion') : null;
-  const lista = LAYOUT.filter((l) => !solo || l.id === soloUna);
-  for (const l of LAYOUT) {
-    if (solo && l.id !== soloUna) continue;
-    const n = lista.indexOf(l);
+const SOLO = PARAMS.get('solo') === '1';
+// En las gafas autónomas la página se abre primero en un navegador plano: ahí las estaciones se construyen al ir a ellas,
+// sin adelantar trabajo en segundo plano, para ahorrar memoria y batería.
+const EN_GAFAS = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 1) Se importan los módulos de todas las estaciones (es rápido): con ellos ya hay títulos para los menús y carteles.
+async function importarEstaciones() {
+  const lista = LAYOUT.filter((l) => !SOLO || l.id === PARAMS.get('estacion'));
+  const modulos = await Promise.all(lista.map((l) => import(`./estaciones/${l.id}.js`).then((m) => m.default, (err) => ({ error: err }))));
+  lista.forEach((l, n) => {
     const grupo = new THREE.Group();
     grupo.position.set(l.pos[0], 0, l.pos[1]);
     grupo.rotation.y = l.yaw;
     scene.add(grupo);
     grupo.updateMatrixWorld(true);
-    const est = { id: l.id, layout: l, grupo, def: null, api: null, error: null };
+    const est = { id: l.id, layout: l, grupo, def: null, api: null, error: null, construida: false, graficos: [] };
     est.habilitado = () => grupo.visible;
     est.activa = () => activa === est;
-    try {
-      loading(`Construyendo la estación ${n + 1}/${lista.length}…`, 0.08 + 0.8 * (n / Math.max(1, lista.length)));
-      await ceder();
-      const mod = await import(`./estaciones/${l.id}.js`);
-      est.def = mod.default;
-      est.api = est.def.crear(kit, est) || {};
-      for (const p of est.api.paneles || []) p.update(performance.now());
-    } catch (err) {
-      console.error('Estación', l.id, err);
-      est.error = err;
-      const cartel = kit.etiqueta(`Estación «${l.id}» en construcción`, 0.5);
-      cartel.position.set(0, 2, 0); grupo.add(cartel);
-      est.def = { id: l.id, titulo: l.id, etiqueta: '', resumen: '' };
-      est.api = { vista: { escritorio: { camara: [0, 4, 10], objetivo: [0, 1, 0] }, vr: { pos: [0, 0, 6], yaw: 0 } } };
-    }
+    const mod = modulos[n];
+    if (!mod || mod.error) { console.error('Estación', l.id, mod?.error); est.error = mod?.error || new Error('sin módulo'); est.def = { id: l.id, titulo: l.id, etiqueta: '', resumen: '' }; }
+    else est.def = mod;
     // cartel con el nombre, visible desde lejos (se oculta mientras hay una estación abierta)
     const nombre = kit.etiqueta(est.def.titulo || l.id, 0.55, { bg: 'rgba(255,179,71,0.92)', color: '#1a1206' });
-    nombre.position.set(0, est.api.alturaCartel ?? 4.2, 0).applyMatrix4(grupo.matrixWorld);
+    nombre.position.set(0, 4.2, 0).applyMatrix4(grupo.matrixWorld);
     nombre.userData.cartel = true;
     scene.add(nombre);
     est.cartel = nombre;
-    // gráficos de la estación: en el escritorio se dibujan en su propio recuadro, junto al panel
-    est.graficos = [];
-    grupo.traverse((o) => { if (o.userData.tipo === 'grafico') est.graficos.push(o); });
-    if (!est.error) { acomodarVR(est); est.acomodarVR = (v) => acomodarVR(est, v); }
-    // 3) los objetos pequeños no proyectan sombra (ahorra llamadas de dibujo en el paso de sombras)
-    const esfera = new THREE.Sphere(), escala = new THREE.Vector3();
-    grupo.updateMatrixWorld(true);
-    grupo.traverse((o) => {
-      if (!o.isMesh || !o.castShadow || o.isInstancedMesh || !o.geometry) return;
-      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      o.getWorldScale(escala);
-      if (o.geometry.boundingSphere.radius * Math.max(escala.x, escala.y, escala.z) < 0.12) o.castShadow = false;
-    });
     estaciones.push(est);
     grupoDe.set(l.id, est);
+  });
+}
+
+// 2) Cada estación se construye cuando hace falta: la pedida en la dirección antes de mostrar la obra, las demás de a una
+// en segundo plano (la más cercana primero) y, en realidad virtual, al acercarse o al elegirla en el menú.
+function construirEstacion(est) {
+  if (!est || est.construida) return est;
+  est.construida = true;
+  const t0 = performance.now();
+  if (!est.error) {
+    try {
+      est.api = est.def.crear(kit, est) || {};
+      for (const p of est.api.paneles || []) p.update(performance.now());
+    } catch (err) {
+      console.error('Estación', est.id, err);
+      est.error = err;
+    }
   }
+  if (est.error) {
+    const cartel = kit.etiqueta(`Estación «${est.id}» en construcción`, 0.5);
+    cartel.position.set(0, 2, 0); est.grupo.add(cartel);
+    est.api = { vista: { escritorio: { camara: [0, 4, 10], objetivo: [0, 1, 0] }, vr: { pos: [0, 0, 6], yaw: 0 } } };
+  }
+  est.cartel.position.set(0, est.api.alturaCartel ?? 4.2, 0).applyMatrix4(est.grupo.matrixWorld);
+  est.cartel.visible = !activa;
+  // gráficos de la estación: en el escritorio se dibujan en su propio recuadro, junto al panel
+  est.graficos = [];
+  est.grupo.traverse((o) => { if (o.userData.tipo === 'grafico') est.graficos.push(o); });
+  if (!est.error) { acomodarVR(est); est.acomodarVR = (v) => acomodarVR(est, v); prepararTableros(est); }
+  // Las mallas sin normales (cotas, arcos y triángulos dibujados a mano) reciben una normal fija: la oclusión ambiental
+  // dibuja las normales de toda la escena y una normal ausente la vuelve negra.
+  est.grupo.traverse((o) => {
+    const geo = o.isMesh && o.geometry, pos = geo && geo.attributes.position;
+    if (!pos || geo.attributes.normal) return;
+    const n = new Float32Array(pos.count * 3);
+    for (let i = 2; i < n.length; i += 3) n[i] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  });
+  // los objetos pequeños no proyectan sombra (ahorra llamadas de dibujo en el paso de sombras)
+  const esfera = new THREE.Sphere(), escala = new THREE.Vector3();
+  est.grupo.updateMatrixWorld(true);
+  est.grupo.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.isInstancedMesh || !o.geometry) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    o.getWorldScale(escala);
+    if (o.geometry.boundingSphere.radius * Math.max(escala.x, escala.y, escala.z) < 0.12) o.castShadow = false;
+  });
+  void esfera;
+  sincronizarCapas(est);
+  est.msConstruccion = Math.round(performance.now() - t0);
+  return est;
+}
+// en el escritorio, antes de ir a una estación aún sin construir se muestra el aviso de carga un instante
+async function asegurar(est) {
+  if (!est || est.construida) return est;
+  if (!renderer.xr.isPresenting) { loading(`${tr('Construyendo')} «${tr(est.def.titulo)}»…`); await ceder(); }
+  construirEstacion(est);
+  if (!renderer.xr.isPresenting) loading(null);
+  return est;
+}
+// avance de la construcción en segundo plano, en una ficha discreta sobre la escena
+function mostrarAvance() {
+  let el = $('avance');
+  const total = estaciones.length, listas = estaciones.filter((e) => e.construida).length;
+  if (listas >= total) { el?.remove(); return; }
+  if (!el) { el = document.createElement('p'); el.id = 'avance'; el.setAttribute('aria-live', 'polite'); $('escena').appendChild(el); }
+  el.textContent = tr('Preparando las estaciones') + ` · ${listas}/${total}`;
+}
+let enSegundoPlano = false;
+async function construirEnSegundoPlano() {
+  if (enSegundoPlano) return;
+  enSegundoPlano = true;
+  for (;;) {
+    const pend = estaciones.filter((e) => !e.construida);
+    if (!pend.length) break;
+    if (EN_GAFAS || renderer.xr.isPresenting) { $('avance')?.remove(); await esperar(1500); continue; }
+    camera.getWorldPosition(tmp);
+    pend.sort((a, b) => a.grupo.position.distanceToSquared(tmp) - b.grupo.position.distanceToSquared(tmp));
+    mostrarAvance();
+    await esperar(80);
+    if (!pend[0].construida) construirEstacion(pend[0]);
+  }
+  mostrarAvance();
+  enSegundoPlano = false;
+}
+
+// ------------------------------------------------------------------ tableros que se mueven con los mandos
+// Bajo cada panel, gráfico y menú hay un asa (como las ventanas de las gafas). Se toma con el gatillo sobre el asa o con
+// el botón lateral apuntando a cualquier parte del tablero; mientras se sostiene, el joystick lo acerca o agranda.
+const asas = [];
+function ponerAsa(tablero, ag, x, yBorde, ancho, capa) {
+  const w = Math.min(0.34, Math.max(0.14, ancho * 0.3)), h = 0.022, r = h / 2;
+  const forma = new THREE.Shape();
+  forma.moveTo(-w / 2 + r, -r); forma.lineTo(w / 2 - r, -r); forma.absarc(w / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  forma.lineTo(-w / 2 + r, r); forma.absarc(-w / 2 + r, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xdfe8f2, transparent: true, opacity: 0.6, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
+  const pastilla = new THREE.Mesh(new THREE.ShapeGeometry(forma, 6), mat);
+  pastilla.position.set(x, yBorde - 0.04, 0.004);
+  pastilla.renderOrder = 14;
+  pastilla.layers.set(capa);
+  pastilla.visible = renderer.xr.isPresenting || VR_REVISION;
+  // zona de toque más grande que la pastilla: no se dibuja, solo recibe el rayo
+  const zona = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.08, 0.075), mat);
+  zona.position.copy(pastilla.position);
+  zona.visible = false;
+  zona.layers.set(capa);
+  tablero.add(pastilla, zona);
+  const marcar = (on) => { mat.opacity = on ? 0.98 : 0.6; mat.color.set(on ? 0xffb347 : 0xdfe8f2); };
+  ag.alAgarrar = () => marcar(true);
+  ag.alSoltar = () => marcar(false);
+  input.asa(zona, ag, { alEntrar: () => marcar(true), alSalir: () => { if (!ag.sostenido) marcar(false); } });
+  asas.push(pastilla);
+}
+function prepararTableros(est) {
+  const enXR = () => renderer.xr.isPresenting && est.grupo.visible;
+  for (const pn of est.api.paneles || []) {
+    const ag = input.agarrable(pn.mesh, { zonas: [pn.mesh], enabled: enXR });
+    ponerAsa(pn.mesh, ag, 0, -pn.height / 2, pn.width, CAPA_PANEL);
+  }
+  for (const g of est.graficos) {
+    const f = g.userData.fondo, prm = f.geometry.parameters;
+    const ag = input.agarrable(g, { zonas: [f], enabled: enXR });
+    ponerAsa(g, ag, f.position.x, f.position.y - prm.height / 2, prm.width, CAPA_GRAF);
+  }
+}
+// vuelve a dejar los tableros de la estación abierta y el menú donde estaban al comienzo
+function recolocarTableros() {
+  if (activa?.acomodarVR) activa.acomodarVR(activa.api.vistaVR?.() || null);
+  if (menuVR) { menuVR.mesh.position.copy(MENU_POS); menuVR.mesh.rotation.copy(MENU_ROT); menuVR.mesh.scale.setScalar(1); }
 }
 
 // En realidad virtual, el panel queda abajo a la izquierda y el gráfico abajo a la derecha de quien mira, inclinados hacia
@@ -353,7 +466,8 @@ function acomodarVR(est, vista = null) {
 // ------------------------------------------------------------------ navegación
 let activa = null;
 let vuelo = null; // animación de cámara en escritorio
-function irA(est) {
+async function irA(est) {
+  if (est && !est.construida) await asegurar(est);
   if (activa && activa !== est) { try { activa.api?.alSalir?.(); } catch (err) { console.error(activa.id, err); } }
   activa = est;
   const v = est ? est.api.vista : null;
@@ -372,7 +486,7 @@ function irA(est) {
   marcarMenu();
   montarLamina();
   for (const e of estaciones) if (e.cartel) e.cartel.visible = !est;
-  menuVR.invalidate();
+  menuVR?.invalidate();
   narrar(est);
   const url = new URL(location.href);
   if (est) url.searchParams.set('estacion', est.id); else url.searchParams.delete('estacion');
@@ -396,37 +510,58 @@ function actualizarBotonesNarracion() {
 kit.narrar = (id) => { if (!SIN_NARRACION) narrador.reproducir(id); };
 
 // ------------------------------------------------------------------ menú en VR (sujeto al usuario)
-const BOT = [{ id: null, t: 'Plaza' }, ...LAYOUT.map((l) => ({ id: l.id }))];
-const MW = Math.round(0.62 * 760), MH = Math.round(0.95 * 760);
-const menuVR = createPanel({
-  width: 0.62, height: 0.95, ppm: 760, title: 'ESTACIONES',
-  draw(ctx, W, H) {
-    ctx.fillStyle = THEME.dim; ctx.font = font(H * 0.026, 400); ctx.textAlign = 'left';
-    ctx.fillText('Apunta y aprieta el gatillo para ir', W * 0.06, H * 0.104);
-  },
-  widgets: [...BOT.map((b, i) => ({
-    type: 'toggle', id: 'm' + i, x: MW * 0.06, y: MH * (0.13 + i * 0.061), w: MW * 0.88, h: MH * 0.051, fontScale: 0.42,
-    label: () => (b.id ? (grupoDe.get(b.id)?.def?.titulo || b.id) : 'Plaza de inicio'),
-    get: () => (b.id ? activa?.id === b.id : activa === null), set: () => irA(b.id ? grupoDe.get(b.id) : null),
-  })),
-  { type: 'toggle', id: 'narr', x: MW * 0.06, y: MH * (0.13 + BOT.length * 0.061 + 0.008), w: MW * 0.42, h: MH * 0.051, fontScale: 0.4,
-    label: () => (narrador.activo() ? 'Narración: sí' : 'Narración: no'), get: () => narrador.activo(), set: () => narrador.setActivo(!narrador.activo()) },
-  { type: 'button', id: 'rep', x: MW * 0.52, y: MH * (0.13 + BOT.length * 0.061 + 0.008), w: MW * 0.42, h: MH * 0.051, fontScale: 0.4,
-    label: 'Repetir', onClick: () => narrador.repetir() }],
-});
-menuVR.mesh.position.set(-0.55, 1.05, -0.45);
-menuVR.mesh.rotation.set(-0.5, 0.75, 0.0, 'YXZ');
-rig.add(menuVR.mesh);
-menuVR.register(input, () => renderer.xr.isPresenting);
-menuVR.mesh.visible = false;
+// Dos columnas (optimización y razón de cambio) en el orden de la guía, la plaza arriba y, abajo, la narración y el botón
+// que devuelve los tableros a su lugar. El menú también se puede tomar y mover con los mandos.
+let menuVR = null;
+const MENU_POS = new THREE.Vector3(-0.55, 1.05, -0.45), MENU_ROT = new THREE.Euler(-0.5, 0.75, 0.0, 'YXZ');
+function crearMenuVR() {
+  const PPM = 760, W = Math.round(0.84 * PPM);
+  const col = { optimizacion: [], razon: [] };
+  for (const est of [...estaciones].sort((a, b) => ordenGuia(a) - ordenGuia(b))) (col[est.def.tipo] || col.optimizacion).push(est);
+  const m = 30, gap = 18, cw = (W - 2 * m - gap) / 2, bh = 40, paso = 47, y0 = 178;
+  const filas = Math.max(1, col.optimizacion.length, col.razon.length);
+  const yb = y0 + filas * paso + 12, H = Math.round(yb + bh + 86);
+  const widgets = [{ type: 'toggle', id: 'plaza', x: m, y: 92, w: W - 2 * m, h: bh, fontScale: 0.42, label: 'Plaza de inicio', get: () => activa === null, set: () => irA(null) }];
+  ['optimizacion', 'razon'].forEach((tipo, c) => col[tipo].forEach((est, i) => widgets.push({
+    type: 'toggle', id: 'e-' + est.id, x: m + c * (cw + gap), y: y0 + i * paso, w: cw, h: bh, fontScale: 0.38,
+    label: () => est.def.titulo || est.id, get: () => activa === est, set: () => irA(est),
+  })));
+  const bw = (W - 2 * m - 2 * gap) / 3;
+  widgets.push(
+    { type: 'toggle', id: 'narr', x: m, y: yb, w: bw, h: bh, fontScale: 0.38, label: () => (narrador.activo() ? 'Narración: sí' : 'Narración: no'), get: () => narrador.activo(), set: () => narrador.setActivo(!narrador.activo()) },
+    { type: 'button', id: 'rep', x: m + bw + gap, y: yb, w: bw, h: bh, fontScale: 0.38, label: 'Repetir', onClick: () => narrador.repetir() },
+    { type: 'button', id: 'tab', x: m + 2 * (bw + gap), y: yb, w: bw, h: bh, fontScale: 0.38, label: 'Recolocar tableros', onClick: () => recolocarTableros() },
+  );
+  menuVR = createPanel({
+    width: W / PPM, height: H / PPM, ppm: PPM, widgets,
+    draw(ctx) {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = THEME.text; ctx.font = font(30, 700); ctx.fillText(tr('Estaciones'), m, 52);
+      ctx.fillStyle = THEME.dim; ctx.font = font(18, 400); ctx.fillText(tr('Apunta y aprieta el gatillo para ir'), m, 78);
+      ctx.fillStyle = THEME.accent; ctx.font = font(17, 700);
+      ctx.fillText(tr('Optimización').toUpperCase(), m, y0 - 12);
+      ctx.fillText(tr('Razón de cambio').toUpperCase(), m + cw + gap, y0 - 12);
+      ctx.fillStyle = THEME.dim; ctx.font = font(17, 400);
+      ctx.fillText(tr('Botón lateral sobre un tablero: tomarlo y moverlo.'), m, yb + bh + 34);
+      ctx.fillText(tr('Joystick mientras lo sostienes: acercar, alejar y cambiar el tamaño.'), m, yb + bh + 60);
+    },
+  });
+  menuVR.mesh.position.copy(MENU_POS);
+  menuVR.mesh.rotation.copy(MENU_ROT);
+  rig.add(menuVR.mesh);
+  menuVR.register(input, () => renderer.xr.isPresenting);
+  menuVR.mesh.visible = renderer.xr.isPresenting;
+  const ag = input.agarrable(menuVR.mesh, { zonas: [menuVR.mesh], enabled: () => renderer.xr.isPresenting });
+  ponerAsa(menuVR.mesh, ag, 0, -menuVR.height / 2, menuVR.width, 0);
+}
 
 // ------------------------------------------------------------------ DOM
 const $ = (id) => document.getElementById(id);
 
 // orden de la guía: primero los ejemplos y después los ejercicios, por número («Ejemplo 3», «Ejercicio 1.7»)
 function ordenGuia(est) {
-  const m = /^(Ejemplo|Ejercicio)\s+(\d+)(?:\.(\d+))?/.exec(est.def?.etiqueta || '');
-  return m ? (m[1] === 'Ejemplo' ? 0 : 1000) + Number(m[2]) * 10 + Number(m[3] || 0) : 9999;
+  const m = /^(Ejemplo|Ejercicio|Problema complementario)\s+(\d+)(?:\.(\d+))?/.exec(est.def?.etiqueta || '');
+  return m ? (({ Ejemplo: 0, Ejercicio: 1000 })[m[1]] ?? 2000) + Number(m[2]) * 10 + Number(m[3] || 0) : 9999;
 }
 function construirMenuDom() {
   const ul = $('menu-lista');
@@ -492,11 +627,10 @@ const CAPA_GRAF = 6, CAPA_PANEL = 7;
 const $esc = $('escena'), $pan = $('paneles'), $lam = $('lamina');
 const rectDe = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
 let insets = []; // [{ grafico, div, cam }]
-function sincronizarCapas() {
-  for (const est of estaciones) {
-    for (const g of est.graficos || []) g.traverse((o) => o.layers.set(CAPA_GRAF));
-    for (const p of est.api?.paneles || []) p.mesh.layers.set(CAPA_PANEL);
-  }
+// Los gráficos crean rótulos y puntos nuevos al cambiar: sus hijos se pasan a la capa del gráfico cada vez que se actualizan
+function sincronizarCapas(est) {
+  for (const g of est.graficos || []) g.traverse((o) => { if (!o.layers.isEnabled(CAPA_GRAF)) o.layers.set(CAPA_GRAF); });
+  for (const p of est.api?.paneles || []) p.mesh.layers.set(CAPA_PANEL);
 }
 function encuadrarGrafico(ins, r) {
   const f = ins.grafico.userData.fondo;
@@ -626,7 +760,8 @@ function montarLamina() {
 }
 
 app.onXR((on) => {
-  menuVR.mesh.visible = on;
+  if (menuVR) menuVR.mesh.visible = on;
+  for (const a of asas) a.visible = on || VR_REVISION;
   for (const id of ['barra', 'enunciado', 'menu', 'lamina', 'controls']) $(id).style.visibility = on ? 'hidden' : '';
   if (on) { camera.layers.enable(CAPA_GRAF); camera.layers.enable(CAPA_PANEL); } else { camera.layers.disable(CAPA_GRAF); camera.layers.disable(CAPA_PANEL); }
   if (on) { narrador.liberar(); irA(activa); } else { construirControles(); montarLamina(); }
@@ -651,20 +786,26 @@ app.onUpdate((dt) => {
   if (now - ultimaVisibilidad > 400) {
     ultimaVisibilidad = now;
     let cercana = null, dmin = Infinity;
+    let porConstruir = null;
     for (const est of estaciones) {
       const d = Math.hypot(tmp.x - est.grupo.position.x, tmp.z - est.grupo.position.z);
       est.distancia = d;
       const radio = enVR() ? 16 : (est.api?.radioVisible ?? 190); // en VR, solo la estación donde está la persona y las muy cercanas
       est.grupo.visible = d < radio + (est.api?.radioSombra ?? 10) || est === activa;
       if (d < dmin) { dmin = d; cercana = est; }
+      if (!est.construida && d < 45 && (!porConstruir || d < porConstruir.distancia)) porConstruir = est;
     }
-    if (renderer.xr.isPresenting && cercana && dmin < 16 && cercana !== activa) { activa = cercana; menuVR.invalidate(); narrar(activa); }
+    // en VR, la estación a la que alguien se acerca caminando se construye antes de que llegue a verse
+    if (renderer.xr.isPresenting && porConstruir) construirEstacion(porConstruir);
+    if (renderer.xr.isPresenting && cercana && cercana.construida && dmin < 16 && cercana !== activa) { activa = cercana; menuVR?.invalidate(); narrar(activa); }
   }
+  // solo se animan las estaciones visibles y cercanas (o la abierta): las ocultas conservan su estado sin gastar tiempo
   for (const est of estaciones) {
     if (!est.api || est.error) continue;
-    if (est === activa || (est.distancia ?? 999) < 70) {
+    if (est === activa || (est.grupo.visible && (est.distancia ?? 999) < 70)) {
       try { est.api.actualizar?.(dt, est === activa); } catch (err) { console.error(est.id, err); est.error = err; }
       for (const p of est.api.paneles || []) p.update(now);
+      sincronizarCapas(est);
     }
   }
   // sombras alrededor de la estación activa o de la cámara
@@ -677,8 +818,7 @@ app.onUpdate((dt) => {
     const sc = sky.light.shadow.camera; sc.near = 600 - half * 2 - 60; sc.far = 600 + half * 2 + 60; sc.updateProjectionMatrix();
   }
   if (now - ultimoDom > 120) { ultimoDom = now; for (const f of controlesDom) f(); }
-  sincronizarCapas();
-  menuVR.update(now);
+  if (menuVR && renderer.xr.isPresenting) menuVR.update(now);
   if (entorno) { try { entorno.actualizar(dt); } catch (err) { console.error('Entorno', err); errorEntorno = err; entorno = null; } }
 });
 
@@ -697,20 +837,35 @@ async function cargarEntorno() {
 }
 
 // ------------------------------------------------------------------ arranque
-await cargarEstaciones();
-await cargarEntorno();
-construirMenuDom();
+loading('Preparando las estaciones…', 0.08);
+await importarEstaciones();
 const pedida = new URLSearchParams(location.search).get('estacion');
 const inicial = pedida ? grupoDe.get(pedida) : null;
+// con todas=1 (o solo=1) se construye todo antes de mostrar la obra, como para revisar o capturar imágenes
+if (SOLO || PARAMS.get('todas') === '1') {
+  for (const [n, est] of estaciones.entries()) {
+    loading(`Construyendo la estación ${n + 1}/${estaciones.length}…`, 0.1 + 0.75 * (n / Math.max(1, estaciones.length)));
+    await ceder();
+    construirEstacion(est);
+  }
+} else if (inicial) {
+  loading(`${tr('Construyendo')} «${tr(inicial.def.titulo)}»…`, 0.4);
+  await ceder();
+  construirEstacion(inicial);
+}
+await cargarEntorno();
+construirMenuDom();
+crearMenuVR();
 if (inicial) {
   activa = inicial;
   const v = inicial.api.vista;
   camera.position.copy(aMundo(inicial, v.escritorio.camara));
   orbit.target.copy(aMundo(inicial, v.escritorio.objetivo)); orbit.update();
 }
-construirControles(); actualizarHud(); marcarMenu(); sincronizarCapas(); montarLamina();
+construirControles(); actualizarHud(); marcarMenu(); montarLamina();
 for (const e of estaciones) if (e.cartel) e.cartel.visible = !activa;
 loading(null);
+construirEnSegundoPlano();
 if (!SIN_UI_AO()) prepararAO();
 $('btn-narracion').onclick = () => narrador.setActivo(!narrador.activo());
 $('btn-repetir').onclick = () => narrador.repetir();
@@ -775,7 +930,7 @@ function rectPantalla(obj, cam) {
   return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)];
 }
 function solapes(id, { vr = false, umbral = 0.04 } = {}) {
-  const est = grupoDe.get(id);
+  const est = construirEstacion(grupoDe.get(id));
   const cam = vr ? camaraVR(est) : camera;
   const items = [];
   const raiz = [est.grupo, ...scene.children.filter((o) => o.userData.cartel)];
@@ -799,4 +954,6 @@ function solapes(id, { vr = false, umbral = 0.04 } = {}) {
   return { vistos: vis.map((i) => `${i.tipo} «${i.nombre}»`), pares };
 }
 
-window.__g4 = { app, kit, estaciones, irA, grupoDe, sueloH, entorno, distCerco, solapes, ao };
+// construye de inmediato todas las estaciones que faltan (pruebas y capturas)
+function construirTodas() { for (const e of estaciones) construirEstacion(e); return estaciones.map((e) => `${e.id}: ${e.msConstruccion ?? '–'} ms`); }
+window.__g4 = { app, kit, estaciones, irA, grupoDe, sueloH, entorno, distCerco, solapes, ao, construirEstacion, construirTodas, recolocarTableros, input };

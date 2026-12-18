@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:10,847
+Neste levantamento topográfico, um drone com um prisma sobe na vertical a dois metros por segundo, a partir de uma plataforma que está a vinte metros de uma estação total.
+
+2
+00:00:10,797 --> 00:00:15,292
+A luneta da estação, a um metro e meio do chão, acompanha o drone.
+
+3
+00:00:15,292 --> 00:00:18,138
+A linha vermelha é a visada entre os dois.
+
+4
+00:00:18,138 --> 00:00:25,239
+Com os vinte metros de distância horizontal e a altura do drone acima da luneta, ela forma um triângulo retângulo.
+
+5
+00:00:25,239 --> 00:00:34,268
+O problema pergunta com que rapidez cresce a distância, e com que rapidez gira a luneta, quando o drone está a dezesseis vírgula cinco metros do chão.
+
+6
+00:00:34,268 --> 00:00:39,494
+Reproduza o voo ou mova o tempo, e observe a inclinação da curva no gráfico.
+
+7
+00:00:39,494 --> 00:00:49,135
+Com Ir para zê igual a dezesseis vírgula cinco metros você chega ao instante do problema, e com Revelar resposta você confere seus resultados.
+

@@ -3,9 +3,10 @@ message: "Si usas este recurso, cítalo con estos datos. If you use this resourc
 type: software
 title: "DeriVR: Optimization and Related Rates Problems in Virtual Reality (WebXR)"
 abstract: >-
-  Open WebXR resource in which eleven optimization and related rates problems of a
+  Open WebXR resource in which fifteen optimization and related rates problems of a
   first-year single-variable calculus course for engineering are recreated at real
-  scale in a single virtual world, a construction site. Each station links a
+  scale in a single virtual world, a construction site: eleven problems of the course
+  guide and four complementary problems linked to them. Each station links a
   manipulable three-dimensional situation with a panel of equations and live
   readings, a dynamic graph and a narrated explanation. The interface, the number
   format and the narration are available in Spanish, English and Portuguese. It runs

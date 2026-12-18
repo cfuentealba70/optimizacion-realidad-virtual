@@ -23,6 +23,10 @@ Mova a vazão e o nível com os controles deslizantes, arraste a esfera azul-cla
 Procure a vazão com a qual a curva do gráfico passa pela guia de quatro metros por segundo, exatamente em um metro de profundidade.
 
 7
-00:00:39,242 --> 00:00:44,640
+00:00:39,242 --> 00:00:44,002
 Com Ir para agá igual a um metro e com Revelar, você confere seu resultado.
+
+8
+00:00:44,002 --> 00:00:52,433
+O casco aparece translúcido para que você acompanhe a água dentro do cone; com o botão Casco você pode deixá-lo de aço.
 

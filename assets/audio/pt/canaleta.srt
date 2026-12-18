@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:06,486
+Esta calha recolhe a água da chuva do telhado do galpão e a leva até a cisterna do Exemplo três.
+
+2
+00:00:06,436 --> 00:00:15,558
+Ela é feita com uma chapa galvanizada de trinta centímetros de largura, dobrada em três partes de dez centímetros: o fundo e dois lados.
+
+3
+00:00:15,558 --> 00:00:24,813
+Cada lado se abre xis centímetros para fora e sobe agá centímetros, e como mede sempre dez, xis ao quadrado mais agá ao quadrado é cem.
+
+4
+00:00:24,813 --> 00:00:29,773
+A seção é um trapézio, e sua área indica quanta água a calha pode conduzir.
+
+5
+00:00:29,773 --> 00:00:38,656
+Arraste a esfera laranja do perfil ampliado, o ponto do gráfico ou o controle deslizante, e veja como mudam a forma da calha e a área.
+
+6
+00:00:38,656 --> 00:00:43,550
+Compare também os extremos, com xis igual a zero e com xis igual a dez.
+
+7
+00:00:43,550 --> 00:00:49,295
+Quando achar que encontrou o máximo, confira com Ir ao ótimo ou com Revelar solução.
+

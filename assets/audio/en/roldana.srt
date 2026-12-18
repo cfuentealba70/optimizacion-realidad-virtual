@@ -1,0 +1,32 @@
+1
+00:00:00,100 --> 00:00:06,512
+On this construction site, a worker lifts a bucket of mortar with a pulley fixed seven meters high.
+
+2
+00:00:06,462 --> 00:00:14,587
+He holds the rope one meter above the ground and walks backward, moving away from the vertical through the pulley at half a meter per second.
+
+3
+00:00:14,587 --> 00:00:21,037
+From his hands, the rope and the pulley form a right triangle with a vertical leg of six meters.
+
+4
+00:00:21,037 --> 00:00:25,345
+Whatever the rope gains on that side is what the bucket rises.
+
+5
+00:00:25,345 --> 00:00:31,023
+Play the animation or move the time, and notice that the bucket starts almost still.
+
+6
+00:00:31,023 --> 00:00:35,385
+On the height graph, the slope of the curve is the speed of the bucket.
+
+7
+00:00:35,385 --> 00:00:40,691
+With Go to x equals four point five meters you reach the instant of the problem.
+
+8
+00:00:40,691 --> 00:00:44,375
+The rates stay hidden until you turn on Reveal answer.
+

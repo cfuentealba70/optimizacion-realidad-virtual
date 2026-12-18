@@ -26,3 +26,7 @@ Busca el caudal con el que la curva del gráfico pasa por la guía de cuatro met
 00:00:41,210 --> 00:00:45,890
 Con Ir a hache igual a un metro y con Revelar compruebas tu resultado.
 
+8
+00:00:45,890 --> 00:00:52,925
+El manto se ve translúcido para que sigas el agua dentro del cono; con el botón Manto puedes dejarlo de acero.
+

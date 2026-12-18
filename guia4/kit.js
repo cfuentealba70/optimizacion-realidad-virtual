@@ -63,13 +63,14 @@ export function crearKit(app) {
     m.scale.set(1, len / m.geometry.parameters.height, 1);
   };
 
-  // Etiqueta que mira al usuario, con su altura en metros
+  // Etiqueta que mira al usuario, con su altura en metros. Con { fija: true } queda en el plano de su padre
+  // (rótulos impresos en un tablero, que de otro modo se meterían en él al girar hacia la cámara).
   kit.etiqueta = (texto, alto = 0.25, opts = {}) => {
     const o = { size: 0.06, color: '#ffffff', bg: 'rgba(12,20,32,0.86)', weight: 700, ...opts };
     const l = createLabel(texto, o);
     l.userData.alto = alto; l.userData.opts = o; l.userData.texto = texto;
     l.scale.setScalar(alto / l.userData.size[1]);
-    app.billboard(l);
+    if (!opts.fija) app.billboard(l);
     return l;
   };
   kit.cambiarEtiqueta = (l, texto) => {

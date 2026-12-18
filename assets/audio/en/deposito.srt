@@ -26,3 +26,7 @@ Look for the inflow with which the curve on the graph passes through the guide o
 00:00:41,662 --> 00:00:46,276
 With Go to h equals one meter and with Reveal you check your result.
 
+8
+00:00:46,276 --> 00:00:53,417
+The shell looks translucent so that you can follow the water inside the cone; with the Shell button you can make it steel.
+

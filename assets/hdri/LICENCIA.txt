@@ -1,1 +1,10 @@
-farm_field (Poly Haven, https://polyhaven.com/a/farm_field), licencia CC0 1.0 Universal. Autoría: Dimitrios Savva, Jarod Guest
+Cielo de DeriVR
+===============
+
+cielo_6k.jpg, cielo_4k.jpg y cielo_1k.hdr provienen de «Kloofendal 48d Partly Cloudy (Pure Sky)», de Poly Haven
+(https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), licencia CC0 1.0 Universal.
+Autoría: Greg Zaal (fotografía) y Jarod Guest (edición del cielo).
+
+Las dos imágenes JPG son la franja del cielo (de 90° a -2° de elevación) de la versión de 8192 × 4096 píxeles; cielo_1k.hdr
+es el archivo original de 1024 × 512. cielo.json guarda la elevación del sol, su columna en la foto y el color del horizonte.
+Se regeneran con tools/cielo/preparar.py.

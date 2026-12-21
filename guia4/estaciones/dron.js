@@ -24,7 +24,7 @@ export default {
     const rev = (() => { const r = new URLSearchParams(location.search).get('rev'); return r && /t:([\d.]+)/.test(r) ? { t: Number(RegExp.$1) } : null; })();
 
     // ------------------------------------------------------------ materiales
-    const tierra = kit.mat('soil', { repeat: [8, 5], color: 0x93815f });
+    const tierra = kit.mat('gravel', { repeat: [20, 10], color: 0xc2b8a4, normalScale: 0.5 });
     tierra.polygonOffset = true; tierra.polygonOffsetFactor = -3; tierra.polygonOffsetUnits = -3;
     const amarillo = new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: 0.5 });
     const aluTri = kit.mat('metal', { repeat: [1, 2], color: 0xd6dadc, metalness: 0.5, roughness: 0.4 });
@@ -36,7 +36,7 @@ export default {
     const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
 
     // ------------------------------------------------------------ terreno a levantar, estacas y plataforma de despegue
-    kit.malla(new THREE.PlaneGeometry(30, 14), tierra, { rx: -PI / 2, x: 10, y: 0.012, z: -2, sombra: false, padre: g });
+    kit.parcheSuelo(33, 17, tierra, { x: 10, z: -2, semilla: 7, padre: g });
     {
       const est_ = [], cinta = [];
       for (const [x, z] of [[4, -4.5], [9, -4.5], [14, -4.5], [24, -4.5], [24, 1.5], [4, 2.2]]) {
@@ -103,10 +103,12 @@ export default {
     }
 
     // ------------------------------------------------------------ personas
-    const topografa = kit.persona({ preset: 'ingeniera', semilla: 61, padre: g, x: -0.75, z: 0.85, ry: PI / 2 - 0.5, piel: kit.PIELES[3], colorPelo: kit.PELOS.castanoOscuro });
+    const topografa = kit.persona({ avatar: 'Female_Adult_13', preset: 'ingeniera', semilla: 61, padre: g, x: -0.75, z: 0.85, ry: PI / 2 - 0.5, piel: kit.PIELES[3], colorPelo: kit.PELOS.castanoOscuro });
     topografa.posar('tableta').transicion(0.01);
-    const piloto = kit.persona({ preset: 'operador', semilla: 27, padre: g, x: M.d - 2.6, z: 3.0, ry: -2.3 });
+    kit.tableta(topografa, { padre: g });
+    const piloto = kit.persona({ avatar: 'Construction_Male_08', preset: 'operador', semilla: 27, padre: g, x: M.d - 2.6, z: 3.0, ry: -2.3 });
     piloto.posar('tableta').transicion(0.01);
+    kit.tableta(piloto, { padre: g });
     const tableta = new THREE.Object3D(); tableta.position.set(-0.4, 1.0, 1.15); g.add(tableta);
     const prisma = new THREE.Object3D(); prisma.position.y = 0.1; dron.add(prisma);
 

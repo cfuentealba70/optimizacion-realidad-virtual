@@ -1,0 +1,34 @@
+Avatares de Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), licencia MIT.
+
+Los 24 modelos de esta carpeta son versiones convertidas a GLB con tools/personas/convertir_rocketbox.py
+(mallas, esqueleto y texturas reducidas a WebP; las animaciones originales no se incluyen):
+Business_Female_01, Business_Male_06, Construction_Female_01, Construction_Male_01, Construction_Male_02, Construction_Male_03, Construction_Male_04, Construction_Male_05, Construction_Male_06, Construction_Male_07, Construction_Male_08, Female_Adult_01, Female_Adult_04, Female_Adult_07, Female_Adult_08, Female_Adult_13, Female_Adult_15, Female_Adult_17, Male_Adult_05, Male_Adult_07, Male_Adult_08, Male_Adult_12, Male_Adult_14, Security_Female_01.
+
+Referencia de la biblioteca: Gonzalez-Franco, M., Ofek, E., Pan, Y., Antley, A., Steed, A., Spanlang, B., Maselli, A.,
+Banakou, D., Pelechano, N., Orts-Escolano, S., Orvalho, V., Trutoiu, L., Wojcik, M., Sanchez-Vives, M. V., Bailenson, J.,
+Slater, M. y Lanier, J. (2020). The Rocketbox Library and the Utility of Freely Available Rigged Avatars.
+Frontiers in Virtual Reality, 1, 561558. https://doi.org/10.3389/frvir.2020.561558
+
+----------------------------------------------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -3,6 +3,7 @@
 // Un obrero lleva el combo hasta la estaca cada vez que cambia de lugar, la asienta con dos golpes y, hincado,
 // revisa los cables. Una topógrafa sigue la estaca con una estación total robótica y su controlador.
 import { POSTES as M } from '../../src/math/guia4.js';
+import { ponerObjeto } from '../objetos.js';
 
 const PIE = 0.3048; // metros por pie
 const YOJO = 0.23; // altura del ojo de la estaca
@@ -798,37 +799,14 @@ export default {
       oe(new THREE.TorusGeometry(0.055, 0.01, 6, 14, Math.PI), { y: 0.245, color: 0x2a2a2a, clase: 'goma' });
     }
 
-    // ------------------------------------------------------------ carretilla con la tierra sobrante del hoyo del poste alto
+    // ------------------------------------------------------------ carretilla (modelo escaneado) con la tierra sobrante del hoyo del poste alto
     {
       const m = new THREE.Matrix4().compose(V(3.3, 0, -2.4), new THREE.Quaternion().setFromAxisAngle(Y, 2.65), V(1, 1, 1));
       const o = (geo, op) => MIX.add(geo, { ...op, m: m.clone().multiply(op.m || mat4(op)) });
-      const tubo = (a, b, r, op) => o(new THREE.CylinderGeometry(r, r, 1, 10), { ...op, m: entre(a, b) });
-      const marco = { color: 0x26292b, clase: 'pintura' };
-      // batea de acero pintado, de lados planos, con labio enrollado (torno de cuatro caras con sombreado plano)
-      const perfil = [[0, 0], [0.2546, 0], [0.4384, 0.24], [0.4584, 0.243], [0.452, 0.256], [0.432, 0.249], [0.2476, 0.009], [0, 0.009]].map(([r, y]) => new THREE.Vector2(r, y));
-      const batea = new THREE.LatheGeometry(perfil, 4, Math.PI / 4).toNonIndexed();
-      batea.computeVertexNormals();
-      o(batea, { x: -0.02, y: 0.385, sx: 1.39, color: (x, y, z, c) => c.set(0x2f6a3b).multiplyScalar(y > 0.24 ? 0.8 : y < 0.02 ? 0.65 : 1), clase: 'pintura' });
+      ponerObjeto('carretilla', [[3.3, 0, -2.4, 2.65]], { padre: g });
       // tierra con piedras en la batea
-      o(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), { x: -0.04, y: 0.392, sx: 0.31, sy: 0.12, sz: 0.215, color: 0x8a7254, clase: 'piedra' });
-      for (const [x, z, e] of [[0.1, 0.06, 0.03], [-0.15, -0.08, 0.024], [0.02, -0.12, 0.02]]) o(new THREE.SphereGeometry(e, 9, 6), { x: x - 0.04, y: 0.392 + 0.12 * Math.sqrt(Math.max(0, 1 - (x / 0.31) ** 2 - (z / 0.215) ** 2)) - e * 0.15, z, sy: 0.7, color: 0x6c6a64, clase: 'piedra' });
-      // rueda: neumático con banda, llanta pintada, maza y eje
-      o(new THREE.TorusGeometry(0.15, 0.052, 10, 30), { x: 0.62, y: 0.202, color: 0x1c1c1c, clase: 'goma' });
-      o(new THREE.CylinderGeometry(0.112, 0.112, 0.07, 22), { x: 0.62, y: 0.202, rx: Math.PI / 2, color: 0xd29a1c, clase: 'pintura' });
-      o(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 14), { x: 0.62, y: 0.202, rx: Math.PI / 2, color: 0x7e8387, clase: 'acero' });
-      o(new THREE.CylinderGeometry(0.011, 0.011, 0.19, 8), { x: 0.62, y: 0.202, rx: Math.PI / 2, color: 0x9aa0a4, clase: 'galv' });
-      // bastidor de tubo: del eje a las manillas, con travesaño y patas
-      for (const l of [-1, 1]) {
-        const A = [0.62, 0.202, l * 0.072], B = [-0.3, 0.43, l * 0.25], C = [-0.93, 0.505, l * 0.28];
-        tubo(A, B, 0.016, marco); tubo(B, C, 0.016, marco);
-        const k = 1 - 0.14 / Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]);
-        tubo(B.map((v, i) => v + (C[i] - v) * k), C.map((v, i) => v + (C[i] - B[i]) * 0.02), 0.021, { color: 0x151515, clase: 'goma' });
-        tubo([-0.25, 0.42, l * 0.245], [-0.32, 0.012, l * 0.272], 0.014, marco);
-        o(new THREE.BoxGeometry(0.11, 0.012, 0.036), { x: -0.33, y: 0.006, z: l * 0.272, color: 0x1f2123, clase: 'acero' });
-        o(new THREE.BoxGeometry(0.05, 0.06, 0.006), { x: 0.2, y: 0.36, z: l * 0.165, color: 0x26292b, clase: 'pintura' });
-      }
-      tubo([0.35, 0.268, -0.126], [0.35, 0.268, 0.126], 0.012, marco);
-      tubo([-0.285, 0.16, -0.256], [-0.285, 0.16, 0.256], 0.011, marco);
+      o(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), { x: 0.08, y: 0.35, sx: 0.25, sy: 0.14, sz: 0.16, color: 0x8a7254, clase: 'piedra' });
+      for (const [x, z, e] of [[0.1, 0.05, 0.03], [-0.1, -0.06, 0.024], [0.02, -0.09, 0.02]]) o(new THREE.SphereGeometry(e, 9, 6), { x: x + 0.08, y: 0.35 + 0.14 * Math.sqrt(Math.max(0, 1 - (x / 0.25) ** 2 - (z / 0.16) ** 2)) - e * 0.15, z, sy: 0.7, color: 0x6c6a64, clase: 'piedra' });
     }
     // pisón de mano apoyado en el poste alto (con él se apisonó la tierra del pie del poste)
     {
@@ -1075,8 +1053,8 @@ export default {
     })();
     const AGARRE_CTRL = { D: [-0.115, 0, 0], I: [0.115, 0, 0], arriba: [0, 0, 1] };
 
-    const obrero = kit.persona({ preset: 'obrero', semilla: 21, altura: 1.75, chaleco: 'naranjo', casco: '#f2c230', guantes: '#9c7a45', barba: 'bigote', colorSuperior: '#3d5168', padre: g });
-    const topografa = kit.persona({ preset: 'ingeniera', semilla: 9, padre: g, x: T.x + 0.55, z: T.z - 0.45 });
+    const obrero = kit.persona({ avatar: 'Construction_Male_06', preset: 'obrero', semilla: 21, altura: 1.75, chaleco: 'naranjo', casco: '#f2c230', guantes: '#9c7a45', barba: 'bigote', colorSuperior: '#3d5168', padre: g });
+    const topografa = kit.persona({ avatar: 'Female_Adult_04', preset: 'ingeniera', semilla: 9, padre: g, x: T.x + 0.55, z: T.z - 0.45 });
     // la piel, el pelo y los guantes no proyectan sombra (el casco y la ropa sí): ahorra triángulos en el paso de sombras
     for (const h of [obrero, topografa]) for (const m of h.mallas) if (/piel|pelo|guante/.test(m.name)) m.castShadow = false;
     const ob = { x: 0, ry: 0, estado: 'hincado', t: 0, mira: 0, tMira: 0, destino: 0, clavar: false };

@@ -1,6 +1,7 @@
 // Ejercicio 1.5. Recipiente sin tapa para 10 m³ de arena, con largo igual al doble del ancho.
 // Base $30.000 por m² y costados $20.000 por m².  C(w) = 60.000w² + 600.000/w,  w > 0
 import { ARENA as M } from '../../src/math/guia4.js';
+import { ponerObjeto } from '../objetos.js';
 
 const TB = 0.02; // espesor de la plancha de la base
 const TS = 0.008; // espesor de las planchas de los costados
@@ -649,58 +650,9 @@ function geosPala(THREE) {
   return { madera, acero, centro, n, LIFT };
 }
 
-// Carretilla con su carga, con la rueda hacia +z. Agrega al lote con las claves verde, acero, goma y arena.
+// Carga de arena de la carretilla (la carretilla es un modelo escaneado, objetos.js), con la rueda hacia +z.
 function carretilla(THREE, lote, rnd) {
-  // bandeja: tronco de pirámide con esquinas redondeadas, más inclinada hacia la rueda
-  const anillo = (w, l, r, y, dz) => {
-    const pts = [];
-    for (const [cx, cz, a0] of [[w / 2 - r, l / 2 - r, 0], [-(w / 2 - r), l / 2 - r, Math.PI / 2], [-(w / 2 - r), -(l / 2 - r), Math.PI], [w / 2 - r, -(l / 2 - r), 1.5 * Math.PI]]) {
-      for (let k = 0; k <= 5; k++) { const a = a0 + (k / 5) * (Math.PI / 2); pts.push(new THREE.Vector3(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r + dz)); }
-    }
-    return pts;
-  };
-  const A = [anillo(0.4, 0.46, 0.07, 0.37, -0.06), anillo(0.47, 0.6, 0.09, 0.42, -0.02), anillo(0.64, 0.92, 0.11, 0.64, 0.08)];
-  const n = A[0].length, pos = [], uv = [], idx = [];
-  pos.push(0, 0.37, -0.06); uv.push(0, 0);
-  for (const v of A[0]) { pos.push(v.x, v.y, v.z); uv.push(v.x, v.z); }
-  for (let k = 0; k < n; k++) idx.push(0, 1 + ((k + 1) % n), 1 + k);
-  for (let f = 0; f < 2; f++) {
-    const o = pos.length / 3;
-    A[f].forEach((v, k) => { pos.push(v.x, v.y, v.z); uv.push((k / n) * 2.4, v.y); });
-    const o2 = pos.length / 3;
-    A[f + 1].forEach((v, k) => { pos.push(v.x, v.y, v.z); uv.push((k / n) * 2.4, v.y); });
-    for (let k = 0; k < n; k++) { const a = o + k, b = o + ((k + 1) % n), c = o2 + k, d = o2 + ((k + 1) % n); idx.push(a, b, c, b, d, c); }
-  }
-  const bandeja = new THREE.BufferGeometry();
-  bandeja.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  bandeja.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  bandeja.setIndex(idx); bandeja.computeVertexNormals();
-  lote.agregar('verde', bandeja);
-  lote.agregar('verde', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(A[2], true), 64, 0.012, 6, true));
-  // arena en la bandeja
-  lote.agregar('arena', geoColmo(THREE, rnd, 0.27, 0.13, 0.38), { y: 0.58, z: 0.06 });
-  // rueda: neumático con dibujo, llanta y eje
-  const neu = new THREE.TorusGeometry(0.165, 0.055, 10, 44), p = neu.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), rr = Math.hypot(x, y);
-    if (rr > 0.19) { const s = 1 + 0.04 * (Math.sin(a * 22 + Math.sign(z) * 0.8) > 0 ? 1 : 0); p.setXYZ(i, x * s, y * s, z); }
-  }
-  neu.computeVertexNormals();
-  lote.agregar('goma', neu, { y: 0.22, z: 0.66, ry: Math.PI / 2 });
-  lote.agregar('acero', new THREE.CylinderGeometry(0.115, 0.115, 0.07, 18, 1), { y: 0.22, z: 0.66, rz: Math.PI / 2 });
-  lote.agregar('acero', new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8, 1), { y: 0.22, z: 0.66, rz: Math.PI / 2 });
-  for (const sx of [-1, 1]) {
-    const B = (a, b, r = 0.0145) => lote.agregar('acero', geoBarra(THREE, a, b, r, 8));
-    B([sx * 0.045, 0.22, 0.66], [sx * 0.2, 0.34, 0.3]);
-    B([sx * 0.2, 0.34, 0.3], [sx * 0.25, 0.36, -0.3]);
-    B([sx * 0.25, 0.36, -0.3], [sx * 0.29, 0.56, -1.0]);
-    B([sx * 0.23, 0.355, -0.18], [sx * 0.25, 0.0, -0.3], 0.013);
-    B([sx * 0.25, 0.1, -0.3], [sx * 0.22, 0.35, -0.02], 0.009);
-    lote.agregar('acero', new THREE.BoxGeometry(0.05, 0.012, 0.1), { x: sx * 0.25, y: 0.006, z: -0.31 });
-    lote.agregar('goma', new THREE.CylinderGeometry(0.021, 0.021, 0.14, 10, 1), { x: sx * 0.287, y: 0.545, z: -0.95, rx: Math.PI / 2 - 0.28 });
-  }
-  lote.agregar('acero', geoBarra(THREE, [-0.25, 0.36, -0.28], [0.25, 0.36, -0.28], 0.012));
-  lote.agregar('acero', geoBarra(THREE, [-0.2, 0.34, 0.26], [0.2, 0.34, 0.26], 0.012));
+  lote.agregar('arena', geoColmo(THREE, rnd, 0.16, 0.13, 0.25), { y: 0.36, z: 0.08 });
 }
 
 // Capacho de goma con arena (balde de obra)
@@ -827,6 +779,7 @@ export default {
     // ---------------------------------------------------------------- persona que palea, su pala y la zona de trabajo
     const zona = new THREE.Group(); g.add(zona);
     const obrero = kit.persona({
+      avatar: 'Construction_Male_07',
       preset: 'obrero', semilla: 23, padre: zona, guantes: '#c49a5a', manga: 'larga', colorSuperior: '#6f86a0', colorInferior: '#59606b',
       chaleco: 'naranjo', casco: '#f1c31c', barba: 'bigote', pelo: 'corto', lentes: true,
     });
@@ -869,6 +822,7 @@ export default {
     // carretilla cargada detrás de la persona, con la rueda hacia el recipiente
     const posCarr = V(lanzaZ.x * 0.3 + 0.1, 0, -1.35);
     lz.en(posCarr.x, 0, posCarr.z, -Math.PI / 2 + 0.22, () => carretilla(THREE, lz, rnd));
+    ponerObjeto('carretilla', [[posCarr.x, 0, posCarr.z, -Math.PI + 0.22]], { padre: zona });
     // capacho con arena detrás de la persona y harnero apuntalado frente al montón, con la arena cernida detrás
     lz.en(0.78, 0, -0.5, 0.3, () => capacho(THREE, lz, rnd));
     {
@@ -882,7 +836,7 @@ export default {
     lz.mallas(MATS, zona);
 
     // ---------------------------------------------------------------- capataz con la tableta
-    const capataz = kit.persona({ preset: 'ingeniera', semilla: 9, padre: g, colorSuperior: '#2e5a4c', piel: kit.PIELES[3] });
+    const capataz = kit.persona({ avatar: 'Construction_Female_01', preset: 'ingeniera', semilla: 9, padre: g, colorSuperior: '#2e5a4c', piel: kit.PIELES[3] });
     capataz.posar('tableta').transicion(0.01);
     const tableta = new THREE.Group(); g.add(tableta);
     kit.caja(0.25, 0.175, 0.012, new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.55 }), { padre: tableta, sombra: false });

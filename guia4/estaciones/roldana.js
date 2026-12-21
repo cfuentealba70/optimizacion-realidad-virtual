@@ -29,7 +29,7 @@ export default {
 
     // ------------------------------------------------------------ materiales
     const hormigon = kit.mat('concrete', { repeat: [2, 2], color: 0xc4bfb5, normalScale: 0.8 });
-    const suelo = kit.mat('soil', { repeat: [6, 4], color: 0x8f7a5c });
+    const suelo = kit.mat('gravel', { repeat: [13, 8], color: 0xc2b8a4, normalScale: 0.5 });
     suelo.polygonOffset = true; suelo.polygonOffsetFactor = -3; suelo.polygonOffsetUnits = -3;
     const fierro = new THREE.MeshStandardMaterial({ color: 0x6b4a35, roughness: 0.7, metalness: 0.4 });
     const acero = kit.mat('metal', { repeat: [1, 2], color: 0x3f6f9e, metalness: 0.45, roughness: 0.45 });
@@ -42,7 +42,7 @@ export default {
     const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
 
     // ------------------------------------------------------------ suelo de la obra
-    kit.malla(new THREE.PlaneGeometry(18, 10), suelo, { rx: -PI / 2, x: 2.5, y: 0.012, z: -1.2, sombra: false, padre: g });
+    kit.parcheSuelo(21, 13, suelo, { x: 2.5, z: -1.2, semilla: 3, padre: g });
 
     // ------------------------------------------------------------ obra gruesa: pilares, vigas y losa del segundo piso
     const XL = -0.62;         // borde de la losa
@@ -108,14 +108,9 @@ export default {
     const cuerdaBalde = tramo(), cuerdaMano = tramo(), cola1 = tramo(), cola2 = tramo();
     const rollo = kit.malla(new THREE.TorusGeometry(0.16, 0.022, 6, 18), cuerdaMat, { rx: -PI / 2, y: 0.03, padre: g });
 
-    // ------------------------------------------------------------ betonera, carretilla y arena junto al inicio del recorrido
+    // ------------------------------------------------------------ arena junto al inicio del recorrido (la betonera y la
+    // carretilla son modelos escaneados: están en la tabla UTILERIA de objetos.js)
     {
-      const naranjo = new THREE.MeshStandardMaterial({ color: 0xe0662a, roughness: 0.55, metalness: 0.2 });
-      const tambor = kit.malla(new THREE.CylinderGeometry(0.28, 0.42, 0.75, 18, 1, true), naranjo, { x: -2.4, y: 0.95, z: -1.6, rz: 0.9, padre: g });
-      tambor.material.side = THREE.DoubleSide;
-      kit.caja(0.08, 0.8, 0.08, acero, { x: -2.15, y: 0.4, z: -1.6, padre: g });
-      kit.caja(0.9, 0.06, 0.5, acero, { x: -2.3, y: 0.2, z: -1.6, padre: g });
-      for (const sg of [-1, 1]) kit.cilindro(0.2, 0.2, 0.08, goma, { x: -2.7, y: 0.2, z: -1.6 + sg * 0.3, rx: PI / 2, padre: g });
       const arena = kit.malla(new THREE.ConeGeometry(1.0, 0.7, 20), kit.mat('sand', { repeat: [1, 1], color: 0xc9b38a }), { x: -1.7, y: 0.35, z: -3.3, padre: g });
       arena.scale.set(1, 1, 0.8);
     }
@@ -136,11 +131,11 @@ export default {
     // ------------------------------------------------------------ personas
     const ATRAS = { duracion: 1.6, bucle: true, fn: (t) => ({ ...kit.CLIPS.caminar.fn(1.1 - ((t / 1.6) * 1.1) % 1.1), columna: [-0.1, 0, 0], pecho: [-0.06, 0, 0], cuello: [0.12, 0, 0], cabeza: [0.08, 0, 0], dedosD: 0.9, dedosI: 0.9 }) };
     const TIRAR = { ...kit.POSES.reposo(), columna: [-0.08, 0, 0], musloD: [0.25, 0, -0.05], piernaD: [0.15, 0, 0], musloI: [-0.2, 0, 0.05], piernaI: [0.05, 0, 0], dedosD: 0.9, dedosI: 0.9 };
-    const obrero = kit.persona({ preset: 'obrero', semilla: 52, guantes: '#8a6a3e', colorSuperior: '#5a3b2e', barba: 'sombra', padre: g, ry: -PI / 2 });
+    const obrero = kit.persona({ avatar: 'Construction_Male_04', preset: 'obrero', semilla: 52, guantes: '#8a6a3e', colorSuperior: '#5a3b2e', barba: 'sombra', padre: g, ry: -PI / 2 });
     obrero.posar(TIRAR).transicion(0.01);
     const manoD = V(), manoI = V();
     obrero.alcanzar('D', manoD); obrero.alcanzar('I', manoI);
-    const receptor = kit.persona({ preset: 'obrera', semilla: 18, padre: g, x: XL - 0.5, y: LOSA, z: 0.5, ry: PI / 2 + 0.45 });
+    const receptor = kit.persona({ avatar: 'Construction_Female_01', preset: 'obrera', semilla: 18, padre: g, x: XL - 0.5, y: LOSA, z: 0.5, ry: PI / 2 + 0.45 });
     receptor.posar('reposo').transicion(0.01);
     const vRec = V();
     const ojoBalde = new THREE.Object3D(); balde.add(ojoBalde); ojoBalde.position.y = 0.3;

@@ -1,5 +1,7 @@
 // Ejercicio 2.5. Un auto va al este a 90 km/h y otro al sur a 60 km/h, ambos hacia el cruce de dos carreteras.
 import { AUTOS as M } from '../../src/math/guia4.js';
+import { crearAuto as crearAutoReal } from '../vehiculos.js';
+import { fotosActivas } from '../../src/common/textures.js';
 
 // La derivada que pide el problema queda oculta en el panel hasta que se activa «Revelar respuesta»
 const OCULTO = '? (revela)';
@@ -14,6 +16,7 @@ const A0 = -297, B0 = -257, FIN = 36; // extremos de los caminos dentro de los c
 const T1 = M.x0 / -M.vx;  // el auto A llega al cruce en t = 0,2/90 h
 const T0 = -0.001;        // 3,6 s antes del instante del problema: A a 290 m y B a 210 m
 const RRUEDA = 0.32;
+const RADIO_MODELO = { sedan: 0.3044, hatchback: 0.2999 }; // radio de la rueda de cada modelo, antes de escalarlo
 const LEJOS = 110;        // más lejos que esto el conductor no se distingue tras los vidrios y no se dibuja
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -24,19 +27,6 @@ function ruido(x, z) {
   const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
   const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
   return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), w);
-}
-// Curva suave por puntos [x, y] con tangentes de Catmull-Rom
-function curva(T) {
-  const n = T.length;
-  const m = T.map((_, i) => { const a = T[Math.max(0, i - 1)], b = T[Math.min(n - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
-  return (x) => {
-    if (x <= T[0][0]) return T[0][1];
-    if (x >= T[n - 1][0]) return T[n - 1][1];
-    let i = 0;
-    while (x > T[i + 1][0]) i++;
-    const h = T[i + 1][0] - T[i][0], t = (x - T[i][0]) / h, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * T[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * T[i + 1][1] + (t3 - t2) * h * m[i + 1];
-  };
 }
 
 export default {
@@ -99,17 +89,6 @@ export default {
         if (off.lengthSq() > 1e-12) { off.normalize(); P.setXYZ(i, dentro.x + off.x * r, dentro.y + off.y * r, dentro.z + off.z * r); N.setXYZ(i, off.x, off.y, off.z); } else P.setXYZ(i, v.x, v.y, v.z);
       }
       return geo;
-    }
-    // Invierte las caras (para superficies que se ven desde adentro)
-    function invertir(geo) {
-      const gg = geo.index ? geo.toNonIndexed() : geo;
-      for (const nombre of ['position', 'normal', 'uv']) {
-        const a = gg.attributes[nombre]; if (!a) continue;
-        const k = a.itemSize, arr = a.array;
-        for (let i = 0; i < a.count; i += 3) for (let c = 0; c < k; c++) { const t = arr[(i + 1) * k + c]; arr[(i + 1) * k + c] = arr[(i + 2) * k + c]; arr[(i + 2) * k + c] = t; }
-      }
-      const n = gg.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] = -n[i];
-      return gg;
     }
     function colorear(geo, fn) {
       const P = geo.attributes.position, a = new Float32Array(P.count * 3);
@@ -389,6 +368,11 @@ export default {
       }
     });
     const matVeg = new THREE.MeshStandardMaterial({ map: texVeg, alphaTest: 0.45, vertexColors: true, roughness: 0.9 });
+    // pasto y hojas fotografiados (tools/follaje/preparar.py); lo dibujado queda mientras carga la imagen y con foto=0
+    if (fotosActivas) new THREE.TextureLoader().load(new URL('../../assets/vegetacion/borde.webp', import.meta.url).href, (tx) => {
+      tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      matVeg.map = tx; matVeg.needsUpdate = true;
+    }, undefined, (e) => console.warn('Sin vegetación fotografiada en el borde del camino:', e));
 
     // ------------------------------------------------------------ calzadas
     const POLVO = Col(0xc9b79a);
@@ -805,58 +789,9 @@ export default {
     }
 
     // ------------------------------------------------------------ autos
-    // Carrocería: secciones transversales a lo largo del largo (x hacia adelante, z hacia la derecha, y = 0 en la calzada).
-    const XF = 2.25, XT = -2.25, HWA = 0.895, EJES = [1.33, -1.33], VIA = 0.775, RA = 0.4;
-    const topeA = curva([[-2.3, 0.8], [-2.2, 0.9], [-2.0, 0.965], [-1.5, 0.985], [-1.1, 0.985], [-0.4, 0.968], [0.4, 0.948], [0.8, 0.928], [1.4, 0.865], [1.9, 0.8], [2.15, 0.735], [2.3, 0.64]]);
-    const fondoBase = curva([[-2.3, 0.42], [-2.15, 0.31], [-1.9, 0.27], [1.9, 0.25], [2.12, 0.27], [2.3, 0.36]]);
-    const fondoA = (x) => { let y = fondoBase(x); for (const xe of EJES) { const dx = x - xe; if (Math.abs(dx) < RA) y = Math.max(y, RRUEDA + Math.sqrt(RA * RA - dx * dx)); } return y; };
-    const anchoA = (x) => {
-      if (x > 1.0) { const t = Math.min(1, (x - 1.0) / (XF - 1.0)); return HWA * Math.pow(1 - Math.pow(t, 3.2), 1 / 3.2); }
-      if (x < -1.1) { const t = Math.min(1, (-1.1 - x) / (-1.1 - XT)); return HWA * Math.pow(1 - Math.pow(t, 3.6), 1 / 3.6); }
-      return HWA;
-    };
-    const bulto = (y) => 1 - 0.024 * ((y - 0.6) / 0.33) ** 2;
-    const dxNariz = (y) => 0.075 * sstep(0.6, 0.74, y) + 0.045 * (1 - sstep(0.25, 0.36, y));
-    const dxCola = (y) => 0.05 * sstep(0.86, 0.99, y) + 0.06 * (1 - sstep(0.3, 0.44, y));
-    const xAj = (x, y) => (x > 0 ? x - dxNariz(y) * sstep(1.6, XF, x) : x + dxCola(y) * sstep(-1.6, XT, x));
-    const ALT = [0.36, 0.44, 0.58, 0.645, 0.71];
-    function ladoInf(x) {
-      const hw = anchoA(x), yt = topeA(x), yb = fondoA(x);
-      const L = [[0, yb], [0.72 * hw, yb], [0.94 * hw, yb + 0.012], [0.985 * hw, yb + 0.042]];
-      let yp = yb + 0.042;
-      for (const h0 of ALT) { const y = Math.max(yp, Math.min(Math.max(h0, yb + 0.08), yt - 0.1)); L.push([hw * bulto(y), y]); yp = y; }
-      const ys = [yt - 0.075, yt - 0.035, yt - 0.011].map((v) => Math.max(v, yp));
-      L.push([0.986 * hw * bulto(ys[0]), ys[0]], [0.955 * hw, ys[1]], [0.9 * hw, ys[2]], [0.8 * hw, yt], [0.45 * hw, yt + 0.012], [0, yt + 0.016]);
-      return L;
-    }
-    const seccionInf = (x) => { const L = ladoInf(x); return [...L.map(([z, y]) => V(xAj(x, y), y, z)), ...L.slice(0, -1).reverse().map(([z, y]) => V(xAj(x, y), y, -z))]; };
-    const JUNTAS = [[0.8, 3, 13], [-0.4, 3, 9], [-1.3, 3, 9], [-1.5, 10, 13]];
-    const ordenar = (set) => [...set].map((v) => Math.round(v * 1e4) / 1e4).sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 8e-4);
-    const xsInf = (() => {
-      const st = new Set();
-      for (let i = 0; i <= 44; i++) st.add(XF * Math.sin((i / 44 - 0.5) * Math.PI));
-      for (const xe of EJES) { for (let k = -9; k <= 9; k++) st.add(xe + (k / 9) * (RA - 0.002)); st.add(xe - RA - 0.004); st.add(xe + RA + 0.004); }
-      for (const [xj] of JUNTAS) { st.add(xj - 0.007); st.add(xj + 0.007); }
-      for (const v of [1.95, 2.04, -2.0, -1.98]) st.add(v);
-      return ordenar(st);
-    })();
-    // Cabina: ventanas, pilares y techo
-    const XWS = 0.8, XRF = -0.12, XRR = -0.98, XRW = -1.44, YTECHO = 1.43, NV = 5;
-    const techoA = (x) => {
-      const b = topeA(x) - 0.012;
-      if (x >= XRF) { const t = clamp((XWS - x) / (XWS - XRF), 0, 1); return lerp(b, YTECHO, 1 - (1 - t) ** 1.35); }
-      if (x <= XRR) { const t = clamp((x - XRW) / (XRR - XRW), 0, 1); return lerp(b, YTECHO, 1 - (1 - t) ** 1.6); }
-      return YTECHO + 0.012 * Math.sin((Math.PI * (x - XRR)) / (XRF - XRR));
-    };
-    const THETA = (() => { const a = [0, 0.15, 3, 9, 16, 24, 32, 40, 47, 53, 60, 67, 75, 82, 90]; return [...a, ...a.slice(0, -1).reverse().map((d) => 180 - d)].map((d) => (d * Math.PI) / 180); })();
-    const QT = THETA.map((t) => Math.pow(Math.abs(Math.sin(t)), 2 / NV));
-    const seccionCab = (x) => {
-      const yb = topeA(x) - 0.012, yr = techoA(x), hwB = 0.8 - 0.045 * sstep(0.3, 0.8, x) - 0.02 * sstep(-1.0, -1.44, x), hwT = hwB - 0.15;
-      return THETA.map((th, j) => { const q = QT[j], c = Math.cos(th); return V(x, yb + (yr - yb) * q, Math.sign(c) * Math.pow(Math.abs(c), 2 / NV) * lerp(hwB, hwT, Math.pow(q, 1.3))); });
-    };
-    const xsCab = (() => { const st = new Set(); for (let x = XRW; x <= XWS + 1e-6; x += 0.05) st.add(x); for (const v of [XRW, XWS, XRF, XRR, -1.04, -0.47, -0.37, 0.7]) st.add(v); return ordenar(st); })();
-
-    // Atlas de faros, pilotos, parrilla, patentes y pantalla del radar (con su versión luminosa)
+    // La carrocería, los vidrios, las luces y las ruedas son modelos realistas (vehiculos.js). Aquí se arma lo que
+    // esos modelos no traen: el habitáculo que se ve tras los vidrios, las patentes y la sombra de contacto.
+    // Atlas de las patentes y de la pantalla del radar (con su versión luminosa)
     const PATENTES = ['KX·RT·45', 'LP·BH·82'];
     function pintarLuces(x, em) {
       x.fillStyle = '#000'; x.fillRect(0, 0, 512, 256);
@@ -870,34 +805,6 @@ export default {
         x.font = '800 50px Arial'; x.fillText(txt, ox + 128, 76);
         for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(90,80,62,${0.05 + r() * 0.12})`; x.fillRect(ox + 4 + r() * 248, 4 + r() * 88, 1 + r() * 3, 1 + r() * 2); }
       });
-      // faro: reflector cromado, dos proyectores y franja de luz diurna
-      if (!em) {
-        const gr = x.createLinearGradient(0, 96, 0, 192); gr.addColorStop(0, '#5d646b'); gr.addColorStop(0.5, '#2d3237'); gr.addColorStop(1, '#4a5056');
-        x.fillStyle = gr; x.fillRect(0, 96, 128, 96);
-        for (const cx of [38, 82]) { x.fillStyle = '#c9cfd4'; x.beginPath(); x.arc(cx, 138, 17, 0, 7); x.fill(); x.fillStyle = '#20252a'; x.beginPath(); x.arc(cx, 138, 12, 0, 7); x.fill(); x.fillStyle = '#e8eef3'; x.beginPath(); x.arc(cx, 138, 6, 0, 7); x.fill(); }
-        x.fillStyle = '#eef3f6'; x.fillRect(8, 172, 112, 7);
-      } else {
-        for (const cx of [38, 82]) { x.fillStyle = '#5a5a5a'; x.beginPath(); x.arc(cx, 138, 7, 0, 7); x.fill(); }
-        x.fillStyle = '#ffffff'; x.fillRect(8, 171, 112, 9);
-      }
-      // piloto trasero
-      if (!em) {
-        x.fillStyle = '#6a0b0b'; x.fillRect(128, 96, 128, 96);
-        for (let y = 100; y < 192; y += 7) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(128, y, 128, 2); }
-        x.fillStyle = '#d0281c'; x.fillRect(136, 112, 112, 10); x.fillRect(136, 112, 10, 64);
-        x.fillStyle = '#e7e7e7'; x.fillRect(196, 150, 44, 22);
-      } else {
-        x.fillStyle = '#3a0000'; x.fillRect(128, 96, 128, 96);
-        x.fillStyle = '#d01a0c'; x.fillRect(136, 112, 112, 10); x.fillRect(136, 112, 10, 64);
-      }
-      // parrilla
-      if (!em) {
-        x.fillStyle = '#0f1011'; x.fillRect(256, 96, 128, 96);
-        x.strokeStyle = '#2c2e30'; x.lineWidth = 2;
-        for (let yy = 100; yy < 192; yy += 9) for (let xx = 256 + ((yy / 9) % 2) * 5; xx < 384; xx += 10) { x.beginPath(); x.moveTo(xx, yy); x.lineTo(xx + 5, yy + 4.5); x.lineTo(xx, yy + 9); x.stroke(); }
-        x.fillStyle = '#a9afb4'; x.fillRect(256, 100, 128, 6);
-        x.fillStyle = '#c9ced2'; x.beginPath(); x.ellipse(320, 140, 15, 10, 0, 0, 7); x.fill(); x.fillStyle = '#0f1011'; x.beginPath(); x.ellipse(320, 140, 10, 6, 0, 0, 7); x.fill();
-      }
       // pantalla del radar de velocidad
       x.fillStyle = em ? '#000' : '#0c1612'; x.fillRect(384, 96, 128, 96);
       x.fillStyle = em ? '#5cff7a' : '#7dff9a'; x.textAlign = 'center'; x.font = '700 58px Courier New'; x.fillText('90', 440, 162);
@@ -905,52 +812,20 @@ export default {
     }
     const texLuces = lienzo(512, 256, (x) => pintarLuces(x, false)), texLucesE = lienzo(512, 256, (x) => pintarLuces(x, true));
     const matLuces = new THREE.MeshStandardMaterial({ map: texLuces, emissiveMap: texLucesE, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.22, metalness: 0.1 });
-    const matVidrio = new THREE.MeshStandardMaterial({ color: 0x223039, transparent: true, opacity: 0.46, roughness: 0.04, metalness: 0.25, envMapIntensity: 2.5, depthWrite: false });
-    const uvReg = (px0, py0, pw, ph, a, b) => [(px0 + 2 + a * (pw - 4)) / 512, 1 - (py0 + 2 + (1 - b) * (ph - 4)) / 256];
-    const uvFaro = (x, y, z) => uvReg(0, 96, 128, 96, clamp((Math.abs(z) - 0.3) / 0.6, 0, 1), clamp((y - 0.58) / 0.13, 0, 1));
-    const uvPiloto = (x, y, z) => uvReg(128, 96, 128, 96, clamp((Math.abs(z) - 0.42) / 0.48, 0, 1), clamp((y - 0.71) / 0.2, 0, 1));
-    const uvParrilla = (x, y, z) => uvReg(256, 96, 128, 96, clamp((z + 0.52) / 1.04, 0, 1), clamp((y - 0.44) / 0.14, 0, 1));
-    const NEGRO = Col(0x101011), POLVO_AUTO = Col(0x8a7b66);
 
     const ASIENTO_Y = 0.455, PISO = 0.26, XCAD = -0.45, ZCOND = -0.37;
-    function crearAuto(pintura, tapiz, iPatente) {
-      const P = Col(pintura), sal = {};
-      const PL = { lote: 'opaco', color: NEGRO, clase: 'plastico' };
-      const JN = { lote: 'opaco', color: Col(0x0c0c0c), clase: 'plastico' };
-      const polvoRueda = (x, y) => Math.max(...EJES.map((xe) => 0.3 * Math.exp(-((x - xe + 0.6) ** 2) / 0.06))) * (1 - sstep(0.3, 0.8, y));
-      superficie(xsInf.map(seccionInf), (i, j, c) => {
-        const k = j < 14 ? j : 27 - j, x = c.x, y = c.y, az = Math.abs(c.z);
-        if (k <= 1) return PL;
-        if (x > 1.95 && (k === 6 || k === 7) && az > 0.3) return { lote: 'luces', uv: uvFaro };
-        if (x > 2.04 && k === 5 && az < 0.52) return { lote: 'luces', uv: uvParrilla };
-        if (x > 1.98 && (k === 3 || k === 4) && az < 0.66) return PL;
-        if (x < -2.0 && k === 8 && az > 0.42) return { lote: 'luces', uv: uvPiloto };
-        if ((x < -1.98 && k <= 4) || (x > 1.9 && k <= 3)) return PL;
-        const jn = JUNTAS.find(([xj]) => Math.abs(x - xj) < 0.0072);
-        if (jn && k >= jn[1] && k <= jn[2]) return JN;
-        const d = 0.5 * (1 - sstep(0.3, 0.62, y)) + polvoRueda(x, y);
-        return { lote: 'opaco', color: P.clone().lerp(POLVO_AUTO, clamp(d, 0, 0.62)), clase: 'pintura' };
-      }, sal);
-      const PIN = { lote: 'opaco', color: P, clase: 'pintura' }, MOL = { lote: 'opaco', color: NEGRO, clase: 'plastico' }, VID = { lote: 'vidrio' };
-      superficie(xsCab.map(seccionCab), (i, j, c) => {
-        const qm = (QT[j] + QT[j + 1]) / 2, x = c.x;
-        if (qm < 0.07) return MOL;
-        if (qm < 0.885) { if (x > -0.47 && x < -0.37) return MOL; if (x > -1.04 && x < 0.7) return VID; return PIN; }
-        if (qm < 0.955) return PIN;
-        if (x >= XRR && x <= XRF) return PIN;
-        if ((x > XRF && x < XWS - 0.035) || (x < XRR && x > XRW + 0.035)) return VID;
-        return MOL;
-      }, sal);
+    // modelo: 'sedan' o 'hatchback'; cabina = [x, y] que lleva el habitáculo a su sitio dentro de esa carrocería;
+    // patentes = [[x, y] delantera, [x, y] trasera]
+    function crearAuto(modelo, tapiz, iPatente, { cabina: [cx, cy], patentes: [pd, pt] }) {
       const extra = [], extraL = [];
       const pon = (geo, m4, color, clase = 'plastico') => extra.push(preparar(geo, { m4, color: Col(color), clase }));
-      // interior: piso, paneles de puertas, muros, cielo, asientos, consola y tablero
+      // interior: piso, paneles de puertas, muros, asientos, consola y tablero
       const plano = (w, h, m4, color) => pon(new THREE.PlaneGeometry(w, h), m4, color, 'tela');
       plano(2.16, 1.6, M4(-0.32, PISO, 0, -Math.PI / 2, 0, 0), 0x252321);
       plano(2.16, 0.72, M4(-0.32, PISO + 0.36, 0.8, 0, Math.PI, 0), 0x3b3936);
       plano(2.16, 0.72, M4(-0.32, PISO + 0.36, -0.8, 0, 0, 0), 0x3b3936);
       plano(1.6, 0.72, M4(0.76, PISO + 0.36, 0, 0, -Math.PI / 2, 0), 0x1c1c1d);
       plano(1.6, 0.72, M4(-1.4, PISO + 0.36, 0, 0, Math.PI / 2, 0), 0x2c2a28);
-      plano(0.8, 1.25, M4(-0.55, 1.395, 0, Math.PI / 2, 0, 0), 0x8f8b84);
       for (const sz of [-1, 1]) pon(cajaR(1.5, 0.05, 0.07, 0.02, 1), M4(-0.35, 0.68, sz * 0.765), 0x2b2a28, 'tela');
       for (const zs of [-0.37, 0.37]) {
         pon(cajaR(0.52, 0.13, 0.5, 0.05, 1), M4(-0.42, ASIENTO_Y - 0.065, zs, 0, 0, 0.05), tapiz, 'tela');
@@ -974,37 +849,20 @@ export default {
       pon(tubo(VC.clone().addScaledVector(eje, -0.02), VC.clone().addScaledVector(eje, -0.3), 0.03, 8), null, 0x1a1a1a);
       pon(cajaR(0.03, 0.06, 0.22, 0.012, 1), M4(-0.06, 1.33, 0), 0x151515);
       pon(cajaR(0.012, 0.05, 0.2, 0.006, 1), M4(-0.077, 1.33, 0), 0xa9b4be, 'espejo');
-      // exterior: espejos, manillas, plumillas, antena, escape, calipers, tapabarros y fondo
-      for (const sz of [-1, 1]) {
-        pon(cajaR(0.11, 0.115, 0.2, 0.045, 2), M4(0.6, 1.03, sz * 1.0), P, 'pintura');
-        pon(cajaR(0.08, 0.035, 0.12, 0.015, 1), M4(0.63, 0.995, sz * 0.88), 0x141414);
-        pon(cajaR(0.014, 0.09, 0.165, 0.006, 1), M4(0.547, 1.03, sz * 1.0), 0xaab6c2, 'espejo');
-        for (const xh of [0.22, -0.88]) pon(cajaR(0.17, 0.034, 0.03, 0.012, 1), M4(xh, 0.855, sz * (0.975 * HWA + 0.01)), 0xc9cdd0, 'cromo');
-      }
-      for (const [xa, za, xb, zb] of [[0.77, 0.1, 0.6, -0.5], [0.77, 0.66, 0.6, 0.06]]) pon(tubo(V(xa, techoA(xa) + 0.016, za), V(xb, techoA(xb) + 0.016, zb), 0.008, 4), null, 0x111111);
-      pon(cajaR(0.16, 0.06, 0.05, 0.022, 1), M4(-0.88, 1.455, 0, 0, 0, 0.15), 0x111111);
-      pon(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 10, 1, true), M4(-2.2, 0.27, 0.5, 0, 0, Math.PI / 2), 0xbfc3c6, 'cromo');
-      for (const xe of EJES) for (const sz of [-1, 1]) {
-        pon(cajaR(0.1, 0.13, 0.05, 0.02, 1), M4(xe - 0.1, RRUEDA + 0.1, sz * 0.8, 0, 0, 0.5), 0x8e1d17, 'plastico');
-        const forro = new THREE.CylinderGeometry(RA - 0.012, RA - 0.012, 0.32, 18, 1, true, Math.PI / 2, Math.PI); forro.rotateX(Math.PI / 2);
-        pon(invertir(forro), M4(xe, RRUEDA, sz * 0.74), 0x0d0d0d);
-        pon(new THREE.CircleGeometry(RA - 0.012, 18, 0, Math.PI), M4(xe, RRUEDA, sz * 0.58, 0, sz > 0 ? 0 : Math.PI, 0), 0x0d0d0d);
-      }
-      pon(new THREE.BoxGeometry(3.7, 0.07, 1.12), M4(0, 0.215, 0), 0x121212);
+      const auto = crearAutoReal(modelo, { escala: RRUEDA / RADIO_MODELO[modelo] });
+      const interior = new THREE.Group(); interior.position.set(cx, cy, 0); auto.add(interior);
+      const mO = new THREE.Mesh(kit.mergeGeometries(extra), matVC); mO.receiveShadow = true; interior.add(mO);
       // patentes con su marco
       const reg = (geo) => remapUV(geo, (iPatente * 256 + 2) / 512, 1 - 94 / 256, 252 / 512, 92 / 256);
-      extraL.push(preparar(reg(new THREE.PlaneGeometry(0.4, 0.135)), { m4: M4(2.262, 0.4, 0, 0, Math.PI / 2, 0) }));
-      extraL.push(preparar(reg(new THREE.PlaneGeometry(0.4, 0.135)), { m4: M4(-2.262, 0.6, 0, 0, -Math.PI / 2, 0) }));
-      pon(cajaR(0.012, 0.155, 0.43, 0.005, 1), M4(2.255, 0.4, 0), 0x151515);
-      pon(cajaR(0.012, 0.155, 0.43, 0.005, 1), M4(-2.255, 0.6, 0), 0x151515);
-      const auto = new THREE.Group();
-      const mO = new THREE.Mesh(kit.mergeGeometries([aGeo(sal.opaco), ...extra]), matVC); mO.castShadow = true; mO.receiveShadow = true;
-      const mV = new THREE.Mesh(aGeo(sal.vidrio), matVidrio); mV.renderOrder = 2;
-      const mL = new THREE.Mesh(kit.mergeGeometries([aGeo(sal.luces), ...extraL]), matLuces); mL.receiveShadow = true;
-      auto.add(mO, mV, mL);
+      extraL.push(preparar(reg(new THREE.PlaneGeometry(0.4, 0.135)), { m4: M4(pd[0] + 0.007, pd[1], 0, 0, Math.PI / 2, 0) }));
+      extraL.push(preparar(reg(new THREE.PlaneGeometry(0.4, 0.135)), { m4: M4(pt[0] - 0.007, pt[1], 0, 0, -Math.PI / 2, 0) }));
+      const marcos = [preparar(cajaR(0.012, 0.155, 0.43, 0.005, 1), { m4: M4(pd[0], pd[1], 0), color: Col(0x151515), clase: 'plastico' }),
+        preparar(cajaR(0.012, 0.155, 0.43, 0.005, 1), { m4: M4(pt[0], pt[1], 0), color: Col(0x151515), clase: 'plastico' })];
+      const mM = new THREE.Mesh(kit.mergeGeometries(marcos), matVC); auto.add(mM);
+      const mL = new THREE.Mesh(kit.mergeGeometries(extraL), matLuces); mL.receiveShadow = true; auto.add(mL);
       const sombra = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.3), matSombra); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.01; sombra.renderOrder = 1; auto.add(sombra);
       const cabina = new THREE.Object3D(); cabina.position.set(-0.4, 1.1, 0); auto.add(cabina);
-      auto.userData = { volante: { centro: VC, eje, rD: VC.clone().add(V(0, 0, 0.185)), rI: VC.clone().add(V(0, 0, -0.185)) }, cabina, recorrido: 0 };
+      Object.assign(auto.userData, { volante: { centro: VC, eje, rD: VC.clone().add(V(0, 0, 0.185)), rI: VC.clone().add(V(0, 0, -0.185)) }, cabina, interior, recorrido: 0 });
       g.add(auto);
       return auto;
     }
@@ -1016,45 +874,11 @@ export default {
       }),
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6,
     });
-    const autoA = crearAuto(0x9c1a1e, 0x3a3b3e, 0);
-    const autoB = crearAuto(0x1d4b98, 0x6d6355, 1);
+    const autoA = crearAuto('sedan', 0x3a3b3e, 0, { cabina: [0.3, -0.07], patentes: [[2.28, 0.42], [-2.3, 0.5]] });
+    const autoB = crearAuto('hatchback', 0x6d6355, 1, { cabina: [0.5, -0.03], patentes: [[2.14, 0.42], [-2.06, 0.5]] });
     autoB.rotation.y = -Math.PI / 2; // su frente (+x local) apunta al sur (+z)
     const autos = [autoA, autoB];
-
-    // ruedas de los dos autos en una sola malla repetida: neumático, aro de cinco rayos y disco de freno
-    const geoRueda = (() => {
-      const partes = [];
-      const p = (geo, m4, color, clase) => partes.push(preparar(geo, { m4, color: Col(color), clase }));
-      const perfil = [[0.205, -0.098], [0.24, -0.106], [0.285, -0.104], [0.309, -0.094], [0.318, -0.072], [0.32, -0.035], [0.32, 0.035], [0.318, 0.072], [0.309, 0.094], [0.285, 0.104], [0.24, 0.106], [0.205, 0.098]];
-      const neumatico = new THREE.LatheGeometry(perfil.map(([r2, y]) => new THREE.Vector2(r2, y)), 22); neumatico.rotateX(Math.PI / 2);
-      colorear(neumatico, (x, y, z) => Col(Math.hypot(x, y) > 0.316 ? 0x171717 : Math.abs(z) > 0.09 && Math.hypot(x, y) < 0.3 ? 0x2a2a2a : 0x202020));
-      partes.push(preparar(neumatico, { clase: 'goma' }));
-      const barril = new THREE.CylinderGeometry(0.203, 0.203, 0.17, 22, 1, true); barril.rotateX(Math.PI / 2);
-      p(invertir(barril), null, 0x6f7377, 'metal');
-      const ceja = new THREE.TorusGeometry(0.197, 0.011, 4, 22); p(ceja, M4(0, 0, 0.086), 0xd2d6da, 'metal');
-      for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; p(new THREE.BoxGeometry(0.045, 0.14, 0.024), M4(Math.cos(a) * 0.125, Math.sin(a) * 0.125, 0.074, 0, 0, a - Math.PI / 2), 0xcfd3d7, 'metal'); }
-      p(new THREE.CylinderGeometry(0.066, 0.07, 0.04, 14), M4(0, 0, 0.074, Math.PI / 2, 0, 0), 0xc4c9cd, 'metal');
-      p(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 10), M4(0, 0, 0.098, Math.PI / 2, 0, 0), 0x2b2d30, 'plastico');
-      p(new THREE.CylinderGeometry(0.155, 0.155, 0.022, 18), M4(0, 0, -0.03, Math.PI / 2, 0, 0), 0x8a8d90, 'metal');
-      p(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), M4(0, 0, 0.0, Math.PI / 2, 0, 0), 0x5f6266, 'metal');
-      return kit.mergeGeometries(partes);
-    })();
-    const ruedas = new THREE.InstancedMesh(geoRueda, matVC, 8);
-    ruedas.castShadow = true; ruedas.receiveShadow = true; ruedas.frustumCulled = false; g.add(ruedas);
-    const POS_RUEDAS = [[EJES[0], VIA], [EJES[0], -VIA], [EJES[1], VIA], [EJES[1], -VIA]];
-    const mR = new THREE.Matrix4(), qR = new THREE.Quaternion(), qVuelta = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI), ejeZ = V(0, 0, 1);
-    function ponerRuedas() {
-      autos.forEach((a, ia) => {
-        a.updateMatrix();
-        POS_RUEDAS.forEach(([xe, ze], k) => {
-          qR.setFromAxisAngle(ejeZ, -a.userData.recorrido / RRUEDA);
-          if (ze < 0) qR.multiply(qVuelta);
-          mR.compose(V(xe, RRUEDA, ze), qR, V(1, 1, 1)).premultiply(a.matrix);
-          ruedas.setMatrixAt(ia * 4 + k, mR);
-        });
-      });
-      ruedas.instanceMatrix.needsUpdate = true;
-    }
+    const ponerRuedas = () => { for (const a of autos) a.userData.girar(a.userData.recorrido); };
 
     // ------------------------------------------------------------ personas
     g.updateMatrixWorld(true);
@@ -1063,11 +887,12 @@ export default {
     // conductores: sentados al lado izquierdo, con las manos en el volante a las 9 y a las 3
     function conductor(auto, opc) {
       const k = opc.altura / 1.75;
-      const h = kit.persona({ ...opc, padre: auto, x: XCAD + 0.07 * k, y: PISO, z: ZCOND, ry: Math.PI / 2 });
+      const cab = auto.userData.interior;
+      const h = kit.persona({ ...opc, sombra: false, padre: cab, x: XCAD + 0.07 * k, y: PISO, z: ZCOND, ry: Math.PI / 2 });
       h.transicion(0.01).posar('conducir', (ASIENTO_Y - PISO) / k);
       for (const m of h.mallas) { m.castShadow = false; if (m.name === 'persona-calzado') m.visible = false; }
       const vol = auto.userData.volante, haciaHombro = V(-0.93, 0.36, 0).normalize();
-      const ancla = (p) => { const o = new THREE.Object3D(); o.position.copy(p); auto.add(o); return o; };
+      const ancla = (p) => { const o = new THREE.Object3D(); o.position.copy(p); cab.add(o); return o; };
       const qA = auto.quaternion.clone().premultiply(qG);
       h.alcanzar('D', ancla(vol.rD.clone().addScaledVector(haciaHombro, 0.07)), V(-0.3, -1, 0.55).normalize().applyQuaternion(qA), 1);
       h.alcanzar('I', ancla(vol.rI.clone().addScaledVector(haciaHombro, 0.07)), V(-0.3, -1, -0.55).normalize().applyQuaternion(qA), 1);
@@ -1076,13 +901,13 @@ export default {
       h.actualizar(0.02);
       return { h, auto, adelante, t: rnd() * 5, otro: false };
     }
-    const condA = conductor(autoA, { preset: 'civil', semilla: 12, altura: 1.74, superior: 'camisa', colorSuperior: '#d9d3c4', manga: 'larga', barba: 'sombra', pelo: 'corto', colorPelo: kit.PELOS.castanoOscuro });
-    const condB = conductor(autoB, { preset: 'civilMujer', semilla: 27, altura: 1.64, colorSuperior: '#7b2f3c', colorPelo: kit.PELOS.castanoClaro, piel: kit.PIELES[1], lentes: true });
+    const condA = conductor(autoA, { avatar: 'Male_Adult_08', preset: 'civil', semilla: 12, altura: 1.74, superior: 'camisa', colorSuperior: '#d9d3c4', manga: 'larga', barba: 'sombra', pelo: 'corto', colorPelo: kit.PELOS.castanoOscuro });
+    const condB = conductor(autoB, { avatar: 'Female_Adult_01', preset: 'civilMujer', semilla: 27, altura: 1.64, colorSuperior: '#7b2f3c', colorPelo: kit.PELOS.castanoClaro, piel: kit.PIELES[1], lentes: true });
     condA.otroAuto = autoB; condB.otroAuto = autoA;
 
     // al pie de la torre: una ingeniera vial mide con un radar la velocidad del auto A
     const PT = { x: 13.4, z: 6.3 }, yPT = suelo(PT.x, PT.z), ryPT = Math.atan2(-1, -0.12), kR = 1.7 / 1.75;
-    const radarista = kit.persona({ preset: 'ingeniera', semilla: 9, altura: 1.7, piel: kit.PIELES[2], colorPelo: kit.PELOS.negro, colorSuperior: '#34485a', padre: g, x: PT.x, y: yPT, z: PT.z, ry: ryPT });
+    const radarista = kit.persona({ avatar: 'Security_Female_01', casco: null, preset: 'ingeniera', semilla: 9, altura: 1.7, piel: kit.PIELES[2], colorPelo: kit.PELOS.negro, colorSuperior: '#34485a', padre: g, x: PT.x, y: yPT, z: PT.z, ry: ryPT });
     radarista.transicion(0.01).posar({ ...kit.POSES.reposo(), musloI: [-0.14, 0, 0.07], piernaI: [0.08, 0, 0], pieI: [0.04, 0, -0.06], musloD: [0.1, 0, -0.07], pieD: [-0.08, 0, 0.06], columna: [0.04, 0.06, 0], dedosD: 0.85, dedosI: 0.6 });
     const pistola = (() => {
       const gr = new THREE.Group(), cuerpo = [];
@@ -1117,7 +942,7 @@ export default {
 
     // banderillero con la paleta PARE en el tramo cerrado por obras, mirando hacia el cruce
     const PB = { x: 21.5, z: -4.25 }, ryB = -Math.PI / 2;
-    const banderillero = kit.persona({ preset: 'obrero', semilla: 31, altura: 1.76, chaleco: 'naranjo', superior: 'parka', colorSuperior: '#28384c', guantes: '#c8b04a', barba: 'bigote', pelo: 'corto', piel: kit.PIELES[4], padre: g, x: PB.x, y: YR, z: PB.z, ry: ryB });
+    const banderillero = kit.persona({ avatar: 'Construction_Male_08', preset: 'obrero', semilla: 31, altura: 1.76, chaleco: 'naranjo', superior: 'parka', colorSuperior: '#28384c', guantes: '#c8b04a', barba: 'bigote', pelo: 'corto', piel: kit.PIELES[4], padre: g, x: PB.x, y: YR, z: PB.z, ry: ryB });
     const REPOSO_I = { brazoI: [0.06, 0, 0.07], antebrazoI: [-0.28, 0, 0], manoI: [0, 0, -0.1], dedosI: 0.22 };
     const ALTO_I = { brazoI: [-0.15, 1.5, 1.38], antebrazoI: [-0.2, 0, 0], manoI: [-0.25, 0, 0.55], dedosI: 0.03 };
     const ALTO_I2 = { brazoI: [-0.15, 1.5, 1.18], antebrazoI: [-0.35, 0, 0], manoI: [-0.25, 0, 0.6], dedosI: 0.03 };

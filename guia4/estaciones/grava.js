@@ -1,5 +1,6 @@
 // Ejemplo 8. Una correa transportadora vierte grava a 30 pies³/min y forma un cono con diámetro igual a la altura.
 import { GRAVA as M } from '../../src/math/guia4.js';
+import { crearCargador } from '../vehiculos.js';
 
 // La derivada que pide el problema queda oculta en el panel hasta que se activa «Revelar respuesta»
 const OCULTO = '? (revela)';
@@ -59,18 +60,6 @@ export default {
       }
       return geo;
     }
-    // da vuelta los triángulos cuya cara no coincide con las normales de sus vértices
-    function orientar(geo) {
-      const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index.array;
-      const a = V(), b = V(), c = V(), m = V();
-      for (let t = 0; t < ix.length; t += 3) {
-        a.fromBufferAttribute(p, ix[t]); b.fromBufferAttribute(p, ix[t + 1]); c.fromBufferAttribute(p, ix[t + 2]);
-        b.sub(a); c.sub(a); b.cross(c);
-        m.fromBufferAttribute(n, ix[t]).add(V().fromBufferAttribute(n, ix[t + 1])).add(V().fromBufferAttribute(n, ix[t + 2]));
-        if (b.dot(m) < 0) { const k = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = k; }
-      }
-      return geo;
-    }
     function geoDe(pos, nor, idx) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -78,34 +67,6 @@ export default {
       geo.setIndex(idx);
       if (!nor) geo.computeVertexNormals();
       return geo;
-    }
-    // lámina con espesor que sigue un perfil abierto [[z, y], ...] y se extiende en x (guardabarros, balde)
-    function cascara(perfil, espesor, ancho) {
-      const n2 = perfil.map((_, i) => {
-        const a = perfil[Math.max(0, i - 1)], b = perfil[Math.min(perfil.length - 1, i + 1)];
-        const dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy);
-        return [-dy / l, dz / l];
-      });
-      const pos = [], nor = [], idx = [], N = perfil.length;
-      const x0 = -ancho / 2, x1 = ancho / 2;
-      const pto = (i, off) => [perfil[i][0] + n2[i][0] * off, perfil[i][1] + n2[i][1] * off];
-      const vert = (x, zy, nn) => { pos.push(x, zy[1], zy[0]); nor.push(...nn); return pos.length / 3 - 1; };
-      for (const [off, sg] of [[0, 1], [-espesor, -1]]) {
-        const base = pos.length / 3;
-        for (let i = 0; i < N; i++) for (const x of [x0, x1]) vert(x, pto(i, off), [0, n2[i][1] * sg, n2[i][0] * sg]);
-        for (let i = 0; i < N - 1; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      }
-      for (const [x, sx] of [[x0, -1], [x1, 1]]) {
-        const base = pos.length / 3;
-        for (let i = 0; i < N; i++) { vert(x, pto(i, 0), [sx, 0, 0]); vert(x, pto(i, -espesor), [sx, 0, 0]); }
-        for (let i = 0; i < N - 1; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      }
-      for (const [i, j] of [[0, 1], [N - 1, N - 2]]) {
-        const tz = perfil[i][0] - perfil[j][0], ty = perfil[i][1] - perfil[j][1], l = Math.hypot(tz, ty), nn = [0, ty / l, tz / l];
-        const a = vert(x0, pto(i, 0), nn), b = vert(x1, pto(i, 0), nn), c = vert(x0, pto(i, -espesor), nn), d = vert(x1, pto(i, -espesor), nn);
-        idx.push(a, b, c, b, d, c);
-      }
-      return orientar(geoDe(pos, nor, idx));
     }
     // roca chancada: icosaedro con los vértices desplazados (caras planas, aristas vivas)
     function roca(semilla, k = 0.28) {
@@ -130,7 +91,8 @@ export default {
     };
     // pintura industrial gastada: variación de tono, tierra, chorreados de óxido, saltaduras y rayas (repetible sin costuras)
     function pintura(base, semilla, { chips = 70, oxido = 1, tierra = 1, rayas = 40 } = {}) {
-      const S = 256, [c, x] = lienzo(S), rnd = kit.mulberry32(semilla);
+      const S = 256, K = 2, [c, x] = lienzo(S * K), rnd = kit.mulberry32(semilla);
+      x.scale(K, K); // se dibuja en una trama de 256 y se guarda al doble de detalle
       x.fillStyle = base; x.fillRect(0, 0, S, S);
       const nueve = (fn) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { x.save(); x.translate(dx, dy); fn(); x.restore(); } };
       const mancha = (px, py, r, e = 0.6 + rnd() * 0.4, a = rnd() * Math.PI) => nueve(() => { x.beginPath(); x.ellipse(px, py, r, r * e, a, 0, Math.PI * 2); x.fill(); });
@@ -151,10 +113,14 @@ export default {
           x.fillStyle = gr; x.fillRect(px, py, w, l);
         });
       }
-      for (let i = 0; i < chips; i++) {
-        const px = rnd() * S, py = rnd() * S, r = 1 + rnd() * rnd() * 7, e = 0.5 + rnd() * 0.5, a = rnd() * 3;
-        x.fillStyle = 'rgba(35,30,26,0.55)'; mancha(px, py, r + 0.9, e, a);
-        x.fillStyle = rnd() < 0.55 ? '#8c8f8e' : '#7b4a28'; mancha(px, py, r, e, a);
+      // saltaduras: pequeñas y agrupadas, como en un canto golpeado, con el metal o el óxido a la vista
+      for (let i = 0; i < chips * 0.3; i++) {
+        const cx = rnd() * S, cy = rnd() * S, n = 1 + Math.floor(rnd() * rnd() * 7), oxidada = rnd() < 0.45;
+        for (let k = 0; k < n; k++) {
+          const px = cx + (rnd() - 0.5) * 9, py = cy + (rnd() - 0.5) * 9, r = 0.35 + rnd() * rnd() * 2.1, e = 0.45 + rnd() * 0.55, a = rnd() * 3;
+          x.fillStyle = 'rgba(35,30,26,0.4)'; mancha(px, py, r + 0.35, e, a);
+          x.fillStyle = oxidada ? 'rgba(123,74,40,0.9)' : 'rgba(140,143,142,0.9)'; mancha(px, py, r, e, a);
+        }
       }
       x.lineCap = 'round';
       for (let i = 0; i < rayas; i++) {
@@ -188,8 +154,6 @@ export default {
     hormigon.userData.tam = 1.5; hormigon.userData.sombra = false;
     const gravaFija = kit.mat('gravel', { color: 0xffffff, normalScale: 1.25 });
     gravaFija.vertexColors = true; gravaFija.userData.tam = 0.55; gravaFija.userData.sombra = false;
-    const vidrio = new THREE.MeshStandardMaterial({ color: 0x1d2a30, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.42, envMapIntensity: 2.2 });
-    vidrio.userData.sombra = false;
 
     // rejilla de guarda: metal desplegado naranjo con marco (transparente por alphaTest)
     const guarda = (() => {
@@ -945,82 +909,11 @@ export default {
 
     // ------------------------------------------------------------ cargador frontal estacionado con el balde en el suelo
     {
+      // modelo realista (vehiculos.js): trae el balde hacia +x y aquí queda apuntando hacia +z del marco MLc
       const MLc = mat4(V(4.6, 0, -9.8), qE(0, -0.55, 0));
-      const pl = (mat, geo, m, o) => poner(mat, geo, MLc.clone().multiply(m), o);
-      const RN = 0.74;
-      for (const z of [-1.35, 1.38]) for (const sx of [-1, 1]) rueda(MLc.clone().multiply(mm(sx * 1.0, RN, z)), { R: RN, ancho: 0.52, rLl: 0.42, tacos: 22, llanta: amarillo, lado: sx });
-      // chasis trasero, capó, contrapeso y parrilla
-      pl(amarillo, cajaR(1.3, 0.6, 2.7, 0.06), mm(0, 0.98, -1.15));
-      pl(amarillo, cajaR(1.4, 0.78, 1.8, 0.14), mm(0, 1.66, -1.55));
-      pl(amarillo, cajaR(1.78, 0.78, 0.4, 0.1), mm(0, 1.08, -2.62));
-      for (let k = 0; k < 5; k++) pl(grafito, caja(1.1, 0.035, 0.03), mm(0, 1.45 + k * 0.08, -2.46));
-      for (const sx of [-1, 1]) {
-        pl(plastico, cil(0.05, 0.03, 16), mm(sx * 0.7, 1.25, -2.83, Math.PI / 2, 0, 0), { color: '#c0261c' });
-        pl(amarillo, cascara([[-2.0, 1.32], [-1.75, 1.52], [-1.35, 1.6], [-0.95, 1.52], [-0.72, 1.32]], 0.03, 0.6), mm(sx * 1.0, 0, 0));
-        pl(amarillo, cascara([[0.85, 1.25], [1.05, 1.48], [1.38, 1.56], [1.7, 1.48], [1.92, 1.25]], 0.03, 0.6), mm(sx * 1.0, 0, 0));
-      }
-      // escape y prefiltro de aire
-      pl(grafito, cil(0.065, 0.72, 16), mm(0.42, 2.38, -1.95));
-      pl(grafito, cil(0.08, 0.02, 16), mm(0.42, 2.76, -1.92, 0.35, 0, 0));
-      pl(plastico, cil(0.11, 0.36, 18), mm(-0.42, 2.22, -1.25), { color: '#1e1f20' });
-      // cabina: base, pilares, techo, vidrios, asiento, volante, baliza y espejos
-      pl(amarillo, cajaR(1.32, 0.55, 1.3, 0.05), mm(0, 1.52, -0.35));
-      for (const [x, z] of [[-0.63, -0.97], [0.63, -0.97], [-0.63, 0.27], [0.63, 0.27]]) pl(amarillo, cajaR(0.08, 1.35, 0.08, 0.02), mm(x, 2.45, z));
-      pl(amarillo, cajaR(1.5, 0.1, 1.5, 0.04), mm(0, 3.16, -0.35));
-      pl(vidrio, caja(1.18, 1.2, 0.012), mm(0, 2.42, 0.27));
-      pl(vidrio, caja(1.18, 1.2, 0.012), mm(0, 2.42, -0.97));
-      for (const sx of [-1, 1]) pl(vidrio, caja(0.012, 1.2, 1.16), mm(sx * 0.63, 2.42, -0.35));
-      pl(plastico, cajaR(0.5, 0.12, 0.5, 0.04), mm(0, 1.9, -0.55), { color: '#2b2b2b' });
-      pl(plastico, cajaR(0.5, 0.55, 0.1, 0.04), mm(0, 2.2, -0.82, -0.12, 0, 0), { color: '#2b2b2b' });
-      pl(plastico, cajaR(0.9, 0.3, 0.22, 0.03), mm(0, 1.92, 0.12), { color: '#3a3b3c' });
-      pl(grafito, new THREE.TorusGeometry(0.17, 0.016, 8, 28), mm(0, 2.18, 0.0, -0.9, 0, 0));
-      pl(grafito, cil(0.025, 0.35, 8), mm(0, 2.05, 0.08, -0.5, 0, 0));
-      pl(plastico, cil(0.07, 0.12, 16), mm(0.45, 3.27, -0.75), { color: '#ff8a1c' });
-      for (const sx of [-1, 1]) {
-        pl(plastico, cil(0.06, 0.07, 16), mm(sx * 0.5, 3.1, 0.38, Math.PI / 2, 0, 0), { color: '#dfe3e6' });
-        pl(grafito, cil(0.012, 0.36, 6), mm(sx * 0.8, 2.75, 0.3, 0, 0, sx * 1.1));
-        pl(plastico, cajaR(0.03, 0.22, 0.14, 0.01), mm(sx * 0.98, 2.84, 0.3), { color: '#1e1f20' });
-      }
-      // escalera de acceso y pasamanos
-      for (let k = 0; k < 3; k++) pl(grafito, caja(0.08, 0.025, 0.42), mm(-0.72, 0.55 + k * 0.32, -0.35));
-      pl(amarillo, cil(0.018, 1.0, 8), mm(-0.68, 2.3, 0.33));
-      // chasis delantero, articulación, torre y brazos
-      pl(amarillo, cajaR(1.0, 0.55, 1.75, 0.05), mm(0, 0.98, 1.35));
-      pl(grafito, cil(0.13, 0.5, 18), mm(0, 1.0, 0.2));
-      pl(amarillo, cajaR(0.95, 0.95, 0.38, 0.05), mm(0, 1.45, 0.58));
-      const piv = V(0.62, 1.78, 0.6), bis = V(0.62, 0.55, 2.74);
-      for (const sx of [-1, 1]) {
-        const a = V(sx * piv.x, piv.y, piv.z), b = V(sx * bis.x, bis.y, bis.z);
-        pl(amarillo, cajaR(0.13, 1, 0.38, 0.03), tramo(a, b));
-        pl(grafito, cil(0.07, 0.2, 16), mm(a.x, a.y, a.z, 0, 0, Math.PI / 2));
-        pl(grafito, cil(0.06, 0.2, 16), mm(b.x, b.y, b.z, 0, 0, Math.PI / 2));
-        const c0 = V(sx * 0.48, 0.9, 0.95), c1 = a.clone().lerp(b, 0.42).add(V(-sx * 0.12, -0.12, 0)), cm = c0.clone().lerp(c1, 0.6);
-        pl(grafito, cil(0.075, 1, 16), tramo(c0, cm));
-        pl(acero, cil(0.04, 1, 12), tramo(cm, c1));
-      }
-      pl(amarillo, cil(0.08, 1.24, 18), mm(0, 1.25, 1.85, 0, 0, Math.PI / 2));
-      // cilindro de volteo y biela del balde
-      const t0 = V(0, 1.9, 0.75), t1 = V(0, 2.05, 1.75), tm = t0.clone().lerp(t1, 0.55);
-      pl(grafito, cil(0.085, 1, 16), tramo(t0, tm));
-      pl(acero, cil(0.045, 1, 12), tramo(tm, t1));
-      pl(amarillo, cajaR(0.22, 1, 0.16, 0.03), tramo(t1, V(0, 1.25, 1.85)));
-      pl(amarillo, cajaR(0.16, 1, 0.12, 0.03), tramo(t1, V(0, 0.95, 2.9)));
-      // balde con cuchilla y dientes
-      const curva = new THREE.SplineCurve([[4.05, 0.05], [3.4, 0.03], [3.0, 0.1], [2.82, 0.42], [2.86, 0.8], [3.05, 1.0], [3.45, 1.06]].map(([z, y]) => new THREE.Vector2(z, y)));
-      const perfil = curva.getPoints(18).map((p) => [p.x, p.y]);
-      pl(amarillo, cascara(perfil, 0.03, 2.3), mm(0, 0, 0));
-      const forma = new THREE.Shape(perfil.map(([z, y]) => new THREE.Vector2(z, y)));
-      for (const sx of [-1, 1]) for (const k of [-1, 1]) {
-        const lado = new THREE.ShapeGeometry(forma, 4);
-        lado.rotateY(-Math.PI / 2); // normal hacia -x
-        if (k > 0) lado.scale(-1, 1, 1); // copia con la normal hacia +x
-        orientar(lado);
-        lado.translate(sx * 1.15 + k * 0.006, 0, 0);
-        pl(amarillo, lado, new THREE.Matrix4());
-      }
-      pl(acero, caja(2.3, 0.03, 0.18), mm(0, 0.03, 3.98));
-      for (let k = 0; k < 7; k++) pl(grafito, cajaR(0.08, 0.05, 0.24, 0.015), mm(-0.99 + k * 0.33, 0.04, 4.12));
-      pl(gravaFija, new THREE.SphereGeometry(0.5, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat4(V(0, 0.06, 3.4), null, V(1.6, 0.42, 0.9)), { color: '#dfd5c2' });
+      const cargador = crearCargador();
+      cargador.applyMatrix4(MLc.clone().multiply(mat4(V(0, 0, 0.6), qE(0, -Math.PI / 2, 0))));
+      g.add(cargador);
     }
 
     // ------------------------------------------------------------ mira topográfica graduada en pies, cotas y rótulos
@@ -1123,7 +1016,7 @@ export default {
     }
 
     // operador: junto al tablero, con el índice en el botón de partida, mira cómo crece el montón
-    const operador = kit.persona({ preset: 'operador', semilla: 23, barba: 'sombra', audifonos: true, lentes: true, padre: g, x: OP.x, z: OP.z, ry: ryOp });
+    const operador = kit.persona({ avatar: 'Construction_Male_01', preset: 'operador', semilla: 23, barba: 'sombra', audifonos: true, lentes: true, padre: g, x: OP.x, z: OP.z, ry: ryOp });
     repararPersona(operador);
     operador.posar({ ...kit.POSES.reposo(), dedosD: { c: 0.75, indice: 0.08 }, cuello: [0.1, 0, 0], brazoI: [0.08, 0, 0.1], antebrazoI: [-0.35, 0, 0] });
     operador.mirar(cima);
@@ -1134,7 +1027,7 @@ export default {
     const normalBoton = g.localToWorld(enT(0.14, 1.205, 1.29)).sub(botonMundo).normalize();
 
     // topógrafa: sostiene la mira aplomada con las dos manos y lee la altura de la cúspide
-    const topografa = kit.persona({ preset: 'ingeniera', semilla: 8, colorSuperior: '#2c4f6e', padre: g, x: RODMAN.x, z: RODMAN.z, ry: Math.atan2(fRod.x, fRod.z) });
+    const topografa = kit.persona({ avatar: 'Female_Adult_07', preset: 'ingeniera', semilla: 8, colorSuperior: '#2c4f6e', padre: g, x: RODMAN.x, z: RODMAN.z, ry: Math.atan2(fRod.x, fRod.z) });
     repararPersona(topografa);
     topografa.posar({ ...kit.POSES.reposo(), dedosD: 0.9, dedosI: 0.9, cuello: [0.02, 0, 0], musloD: [0.04, 0, -0.06], pieD: [0, 0, 0.06] });
     topografa.mirar(cima);
@@ -1143,7 +1036,7 @@ export default {
 
     // palero: limpia el derrame al pie del montón y lanza la grava de vuelta al cono
     const PAL = V(2.17, 0, -1.52);
-    const palero = kit.persona({ preset: 'obrero', semilla: 31, barba: 'barba', guantes: '#9c7a4c', piel: kit.PIELES[4], colorSuperior: '#5d3a2c', padre: g, x: PAL.x, z: PAL.z, ry: 0.12 });
+    const palero = kit.persona({ avatar: 'Construction_Male_03', preset: 'obrero', semilla: 31, barba: 'barba', guantes: '#9c7a4c', piel: kit.PIELES[4], colorSuperior: '#5d3a2c', padre: g, x: PAL.x, z: PAL.z, ry: 0.12 });
     repararPersona(palero);
     const pala = (() => {
       const grupo = new THREE.Group();

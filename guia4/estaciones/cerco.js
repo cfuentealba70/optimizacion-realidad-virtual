@@ -59,6 +59,10 @@ export default {
     const Z0 = -7, Z1 = 1.5, H_CASA = 6.4;
     {
       const casa = new THREE.Group(); g.add(casa);
+      // Cada cara tiene su grupo, con el muro en x = 0 mirando a −x y z a lo largo del muro: así las ventanas y la puerta
+      // se arman igual en las cuatro. En la lateral que da a quien mira (z = Z1), z local es x de la casa.
+      const cara = (x, z, ry) => { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = ry; casa.add(c); return c; };
+      const frente = casa, lateral = cara(0, Z1, PI / 2), fondo = cara(7, 0, PI), costado = cara(0, Z0, -PI / 2);
       kit.caja(7, H_CASA, Z1 - Z0, estuco, { x: 3.5, y: H_CASA / 2, z: (Z0 + Z1) / 2, padre: casa });
       kit.caja(7.4, 0.12, Z1 - Z0 + 0.4, hormigon, { x: 3.5, y: 3.32, z: (Z0 + Z1) / 2, padre: casa });            // losa del segundo piso
       kit.caja(7.6, 0.18, Z1 - Z0 + 0.6, hormigon, { x: 3.4, y: H_CASA + 0.09, z: (Z0 + Z1) / 2, padre: casa });  // alero
@@ -66,7 +70,7 @@ export default {
       techo.rotation.z = 0.2;
       kit.caja(0.05, 0.3, Z1 - Z0, hormigon, { x: -0.02, y: 0.15, z: (Z0 + Z1) / 2, padre: casa });                // zócalo
       // ventanas: dos por piso; la del segundo piso junto a la escalera tiene el vidrio trizado
-      const ventana = (zc, y0, ancho, alto, trizado = false) => {
+      const ventana = (zc, y0, ancho, alto, trizado = false, casa = frente) => {
         kit.caja(0.04, alto, ancho, vidrio, { x: -0.005, y: y0 + alto / 2, z: zc, padre: casa });
         for (const [w, h, dz, dy] of [[0.07, alto + 0.07, -ancho / 2, 0], [0.07, alto + 0.07, ancho / 2, 0], [ancho + 0.07, 0.07, 0, -alto / 2], [ancho + 0.07, 0.07, 0, alto / 2], [0.04, alto, 0, 0]])
           kit.caja(0.07, h, w, marcoMat, { x: -0.03, y: y0 + alto / 2 + dy, z: zc + dz, padre: casa });
@@ -81,6 +85,29 @@ export default {
       };
       ventana(-1.05, 1.0, 1.3, 1.2); ventana(-4.6, 1.0, 1.3, 1.2);
       ventana(-1.05, 3.95, 1.3, 1.3, true); ventana(-4.6, 3.95, 1.3, 1.3);
+      // las otras tres caras: ventanas, zócalo, puerta de servicio con su peldaño y su luz, y el equipo de aire
+      for (const [c, largo, z0] of [[lateral, 7, 0], [fondo, Z1 - Z0, -Z1], [costado, 7, -7]])
+        kit.caja(0.05, 0.3, largo, hormigon, { x: -0.02, y: 0.15, z: z0 + largo / 2, padre: c });
+      ventana(2.0, 1.0, 1.3, 1.2, false, lateral); ventana(2.0, 3.95, 1.3, 1.3, false, lateral); ventana(5.3, 3.95, 1.3, 1.3, false, lateral);
+      for (const zc of [1.05, 4.6]) { ventana(zc, 1.0, 1.3, 1.2, false, fondo); ventana(zc, 3.95, 1.3, 1.3, false, fondo); }
+      ventana(-3.5, 1.3, 0.9, 0.8, false, costado); ventana(-3.5, 4.2, 0.9, 0.8, false, costado);
+      {
+        const zp = 5.3, hoja = kit.mat('wood', { repeat: [1, 2], color: 0x8a5a3c, roughness: 0.6 });
+        kit.caja(0.05, 2.08, 0.9, hoja, { x: -0.01, y: 1.19, z: zp, padre: lateral });
+        for (const dy of [0.62, 1.18, 1.74]) kit.caja(0.02, 0.4, 0.62, hoja, { x: -0.04, y: dy, z: zp, padre: lateral });        // tableros
+        for (const [w, h, dz, dy] of [[0.08, 2.2, -0.49, 1.25], [0.08, 2.2, 0.49, 1.25], [1.06, 0.08, 0, 2.31]])
+          kit.caja(0.09, h, w, marcoMat, { x: -0.03, y: dy, z: zp + dz, padre: lateral });
+        kit.caja(0.06, 0.03, 0.13, alu, { x: -0.07, y: 1.12, z: zp + 0.33, padre: lateral });                                // manilla
+        kit.caja(0.5, 0.15, 1.3, hormigon, { x: -0.25, y: 0.075, z: zp, padre: lateral });                                   // peldaño
+        kit.caja(0.14, 0.1, 0.2, goma, { x: -0.09, y: 2.62, z: zp, padre: lateral });                                        // farol
+        kit.caja(0.1, 0.16, 0.16, new THREE.MeshStandardMaterial({ color: 0xfff3d0, roughness: 0.4, emissive: 0xffe2a0, emissiveIntensity: 0.25 }), { x: -0.1, y: 2.5, z: zp, padre: lateral });
+        // equipo exterior del aire acondicionado sobre sus escuadras, con la rejilla del ventilador
+        const blanco = new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: 0.45, metalness: 0.2 });
+        kit.caja(0.32, 0.56, 0.82, blanco, { x: -0.3, y: 0.62, z: -5.6, padre: costado });
+        kit.cilindro(0.21, 0.21, 0.02, goma, { x: -0.47, y: 0.62, z: -5.7, rz: PI / 2, padre: costado, seg: 24 });
+        for (const dz of [-0.3, 0.3]) kit.caja(0.4, 0.04, 0.04, alu, { x: -0.24, y: 0.32, z: -5.6 + dz, padre: costado });
+        kit.cilindro(0.012, 0.012, 2.4, goma, { x: -0.03, y: 2.0, z: -5.25, padre: costado, seg: 8 });                       // cañería al segundo piso
+      }
       // bajada de aguas lluvias en la esquina
       kit.cilindro(0.045, 0.045, H_CASA, new THREE.MeshStandardMaterial({ color: 0xdcdcd6, roughness: 0.5 }), { x: -0.07, y: H_CASA / 2, z: Z1 - 0.12, padre: casa });
     }
@@ -172,12 +199,13 @@ export default {
     }
 
     // ------------------------------------------------------------ personas
-    const obrero = kit.persona({ preset: 'obrero', semilla: 44, barba: 'bigote', guantes: '#7a5f3c', colorSuperior: '#45563f', padre: g });
+    const obrero = kit.persona({ avatar: 'Construction_Male_03', preset: 'obrero', semilla: 44, barba: 'bigote', guantes: '#7a5f3c', colorSuperior: '#45563f', padre: g });
     obrero.posar({ ...kit.POSES.reposo(), dedosD: 0.9, dedosI: 0.9 }).transicion(0.01);
     const vD = V(), vI = V();
     obrero.alcanzar('D', vD); obrero.alcanzar('I', vI);
-    const ingeniera = kit.persona({ preset: 'ingeniera', semilla: 12, padre: g, x: -4.9, z: 2.3, ry: 2.2, piel: kit.PIELES[2] });
+    const ingeniera = kit.persona({ avatar: 'Female_Adult_04', preset: 'ingeniera', semilla: 12, padre: g, x: -4.9, z: 2.3, ry: 2.2, piel: kit.PIELES[2] });
     ingeniera.posar('tableta').transicion(0.01);
+    kit.tableta(ingeniera, { padre: g });
     const ojoCima = new THREE.Object3D(); g.add(ojoCima);
 
     function construir() {

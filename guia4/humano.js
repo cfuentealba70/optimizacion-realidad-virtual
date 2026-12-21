@@ -6,6 +6,8 @@
 // cinemática inversa de dos huesos.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { crearCuerpo, PERSONAS } from './avatar.js';
+import { elegirAvatar, accesorios } from './elenco.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -677,11 +679,13 @@ function tuboVariable(curva, radio, idx, pesos, { seg = 10, pasos = 16, uv = nul
 // eje del miembro, después la separación y al final la flexión). Lado derecho de la persona = D (x < 0).
 // Brazo D: x < 0 lo lleva hacia adelante, z < 0 lo separa del cuerpo. Codo: x < 0 flexiona. Muslo: x < 0 adelante.
 // Rodilla: x > 0 flexiona. Columna, cuello y cabeza: x > 0 inclina adelante, y > 0 gira hacia la izquierda.
-// Claves especiales: _pos [x, y, z] desplaza la cadera; dedosD / dedosI de 0 (estirados) a 1 (puño), o { c, indice };
+// Claves especiales: _pos [x, y, z] desplaza la cadera (con _abs: 1 la altura es la de un asiento y no depende del
+// largo de las piernas); dedosD / dedosI de 0 (estirados) a 1 (puño), o { c, indice };
 // ikD / ikI { p: [x, y, z] en coordenadas de la persona, polo: [x, y, z] dirección del codo, w: peso }.
-function simetrica(der, extra = {}) {
+export function simetrica(der, extra = {}) {
   const p = { ...der };
   for (const [k, v] of Object.entries(der)) {
+    if (k === 'ikD' && !der.ikI) { p.ikI = { ...v, p: [-v.p[0], v.p[1], v.p[2]], polo: v.polo && [-v.polo[0], v.polo[1], v.polo[2]] }; continue; }
     if (!Array.isArray(v) || k.startsWith('_')) continue;
     if (/D$/.test(k)) p[k.slice(0, -1) + 'I'] = [v[0], -v[1], -v[2]];
   }
@@ -696,33 +700,38 @@ export const POSES = {
     musloD: [0, 0, -0.03], piernaD: [0.025, 0, 0], pieD: [-0.02, 0, 0.03],
   }),
   firme: () => simetrica({ brazoD: [0.03, 0, -0.04], antebrazoD: [-0.12, 0, 0], dedosD: 0.15, musloD: [0, 0, -0.02], pieD: [0, 0, 0.02] }),
+  // manos en la cintura: los puños apoyados en las caderas, los codos hacia afuera y algo atrás
   jarras: () => simetrica({
-    columna: [0.0, 0, 0], pecho: [-0.04, 0, 0], brazoD: [0.25, 0.4, -0.55], antebrazoD: [-1.55, 0, 0], manoD: [0.3, 0, -0.2], dedosD: 0.35,
+    pecho: [-0.04, 0, 0], antebrazoD: [0, 0.5, 0], dedosD: 0.9,
+    ikD: { p: [-0.265, 1.0, 0.03], polo: [-1, -0.1, -0.6] },
     musloD: [0, 0, -0.07], pieD: [0, 0, 0.07],
   }),
+  // brazos cruzados: el antebrazo derecho arriba, con la mano sobre el brazo izquierdo; la izquierda bajo el codo derecho
   brazosCruzados: () => ({
-    ...simetrica({ pecho: [-0.03, 0, 0], musloD: [0, 0, -0.05], pieD: [0, 0, 0.05], dedosD: 0.5 }),
-    brazoD: [-0.35, 0.1, -0.05], antebrazoD: [-1.95, 0.9, 0], manoD: [0, 0, 0.2],
-    brazoI: [-0.42, -0.1, 0.12], antebrazoI: [-1.85, -0.9, 0], manoI: [0, 0, -0.2],
+    ...simetrica({ pecho: [-0.03, 0, 0], musloD: [0, 0, -0.05], pieD: [0, 0, 0.05] }),
+    manoD: [0, 0, 0.7], manoI: [0, 0, -0.7], dedosD: 0.35, dedosI: 0.5,
+    ikD: { p: [0.09, 1.25, 0.21], polo: [-0.6, -1, 0.2] }, ikI: { p: [-0.1, 1.15, 0.2], polo: [0.6, -1, 0.2] },
   }),
   tableta: () => simetrica({
     cuello: [0.25, 0, 0], cabeza: [0.2, 0, 0],
     brazoD: [-0.32, 0.3, -0.12], antebrazoD: [-1.25, 0, 0], manoD: [0, 0, 0.25], dedosD: 0.45,
     musloD: [0, 0, -0.04], pieD: [0, 0, 0.04],
   }),
+  // alarma: las dos manos al casco, los codos abiertos
   alarma: () => simetrica({
     columna: [-0.06, 0, 0], pecho: [-0.08, 0, 0], cuello: [-0.12, 0, 0],
-    brazoD: [-0.55, -0.9, -1.15], antebrazoD: [-2.2, 0, 0], manoD: [0, 0, 0.2], dedosD: 0.2,
+    antebrazoD: [0, -1.0, 0], manoD: [0, 0, 0.15], dedosD: 0.25,
+    ikD: { p: [-0.15, 1.72, 0.0], polo: [-1, 0.1, 0.35] },
     musloD: [0.08, 0, -0.08], piernaD: [0.12, 0, 0], pieD: [-0.06, 0, 0.08],
   }),
   sentado: (asiento = 0.46) => simetrica({
-    _pos: [0, asiento + 0.068 - 0.928, -0.07],
+    _pos: [0, asiento + 0.068 - 0.928, -0.07], _abs: 1,
     columna: [0.04, 0, 0], pecho: [0.02, 0, 0], cuello: [0.05, 0, 0],
     musloD: [-1.52, 0, -0.06], piernaD: [1.5, 0, 0], pieD: [0.02, 0, 0.06],
     brazoD: [-0.42, 0, -0.12], antebrazoD: [-0.95, 0, 0], manoD: [0.1, 0, 0.1], dedosD: 0.3,
   }),
   conducir: (asiento = 0.33) => simetrica({
-    _pos: [0, asiento + 0.105 - 0.928, -0.07],
+    _pos: [0, asiento + 0.105 - 0.928, -0.07], _abs: 1,
     columna: [-0.12, 0, 0], pecho: [0.04, 0, 0], cuello: [0.06, 0, 0],
     musloD: [-1.45, 0, -0.06], piernaD: [0.75, 0, 0], pieD: [-0.42, 0, 0.05],
     brazoD: [-0.95, 0, -0.18], antebrazoD: [-0.55, 0, 0], manoD: [0, 0, 0.1], dedosD: 0.75,
@@ -795,10 +804,10 @@ export const CLIPS = {
           ikD: { p: [-0.06, 0.3, 0.75], polo: [-1, -0.4, -0.2] }, ikI: { p: [0.08, 0.7, 0.32], polo: [1, -0.6, -0.4] } }) },
         { t: 1.55, pose: agachado({ _pos: [0, -0.04, -0.02], cadera: [0.25, -0.2, 0], columna: [0.1, -0.1, 0], pecho: [0.04, -0.12, 0], cuello: [-0.1, 0.15, 0],
           musloD: [-0.2, 0, -0.08], piernaD: [0.3, 0, 0], musloI: [-0.08, 0, 0.08], piernaI: [0.2, 0, 0],
-          ikD: { p: [-0.14, 0.98, 0.45], polo: [-1, -0.5, -0.2] }, ikI: { p: [0.1, 0.98, 0.02], polo: [1, -0.6, -0.4] } }) },
+          ikD: { p: [-0.14, 0.98, 0.45], polo: [-1, -0.5, -0.2] }, ikI: { p: [0.3, 0.9, 0.1], polo: [1, -0.6, -0.4] } }) },
         { t: 1.95, pose: agachado({ _pos: [0, -0.03, -0.02], cadera: [0.2, -0.55, 0], columna: [0.08, -0.22, 0], pecho: [0.04, -0.3, 0], cuello: [-0.05, 0.35, 0],
           musloD: [-0.12, 0, -0.08], piernaD: [0.25, 0, 0], musloI: [-0.05, 0, 0.08], piernaI: [0.2, 0, 0],
-          ikD: { p: [-0.5, 1.12, 0.32], polo: [-0.6, -0.6, -0.4] }, ikI: { p: [-0.12, 1.05, -0.02], polo: [1, -0.6, -0.4] } }) },
+          ikD: { p: [-0.5, 1.12, 0.32], polo: [-0.6, -0.6, -0.4] }, ikI: { p: [0.08, 1.02, 0.2], polo: [1, -0.6, -0.4] } }) },
         { t: 2.8, pose: k0 },
       ];
     })(),
@@ -833,6 +842,8 @@ function mezclarPoses(a, b, t) {
       const ca = typeof va === 'object' ? va.c : va ?? 0.22, cb = typeof vb === 'object' ? vb.c : vb ?? 0.22;
       const ia = typeof va === 'object' ? va.indice ?? ca : ca, ib = typeof vb === 'object' ? vb.indice ?? cb : cb;
       out[k] = { c: lerp(ca, cb, t), indice: lerp(ia, ib, t) };
+    } else if (k === '_abs') {
+      out[k] = lerp(va ?? 0, vb ?? 0, t);
     } else if (Array.isArray(va) || Array.isArray(vb)) {
       const x = va || [0, 0, 0], y = vb || [0, 0, 0];
       out[k] = [lerp(x[0], y[0], t), lerp(x[1], y[1], t), lerp(x[2], y[2], t)];
@@ -862,6 +873,8 @@ export function crearHumano(opciones = {}) {
   const preset = PRESETS[opciones.preset] ?? {};
   const o = { ...preset, ...opciones };
   const mujer = !!o.mujer;
+  const avatar = o.procedural ? null : elegirAvatar(o, sem);
+  if (avatar && PERSONAS[avatar]) return crearReal(o, avatar, rnd);
   const F = proporciones(mujer);
   const altura = o.altura ?? (mujer ? 1.62 + rnd() * 0.08 : 1.7 + rnd() * 0.1);
   const piel = o.piel ?? PIELES[1 + Math.floor(rnd() * 4)];
@@ -1318,6 +1331,115 @@ export function crearHumano(opciones = {}) {
   return h;
 }
 
+// ------------------------------------------------------------------ persona con cuerpo realista
+// El esqueleto de control tiene las articulaciones del avatar (personas-datos.js) y los mismos nombres, jerarquía y
+// órdenes de giro que la figura dibujada por código, así que las poses y las estaciones no cambian.
+function crearReal(o, nombre, rnd) {
+  const D = PERSONAS[nombre];
+  const mujer = !!o.mujer;
+  const altura = o.altura ?? (mujer ? 1.62 + rnd() * 0.08 : 1.7 + rnd() * 0.1);
+  const def = [];
+  const add = (n, p) => def.push({ n, p, pos: V3(...D.art[n]) });
+  add('raiz', null); add('cadera', 'raiz'); add('columna', 'cadera'); add('pecho', 'columna'); add('cuello', 'pecho'); add('cabeza', 'cuello');
+  for (const L of ['D', 'I']) {
+    add('ojo' + L, 'cabeza'); add('parpado' + L, 'cabeza');
+    add('clavicula' + L, 'pecho'); add('brazo' + L, 'clavicula' + L); add('antebrazo' + L, 'brazo' + L); add('mano' + L, 'antebrazo' + L);
+    for (const d of ['indice', 'medio', 'anular', 'menique', 'pulgar']) { add(d + L + '1', 'mano' + L); add(d + L + '2', d + L + '1'); }
+    add('muslo' + L, 'cadera'); add('pierna' + L, 'muslo' + L); add('pie' + L, 'pierna' + L); add('punta' + L, 'pie' + L);
+  }
+  const bind = new Map(def.map((d) => [d.n, d.pos]));
+  const huesos = {};
+  for (const d of def) {
+    const b = new THREE.Bone(); b.name = d.n; huesos[d.n] = b;
+    if (d.p) { b.position.copy(d.pos).sub(bind.get(d.p)); huesos[d.p].add(b); } else b.position.copy(d.pos);
+    if (ORDEN_MIEMBRO.test(d.n)) b.rotation.order = 'XZY';
+    else if (!/^(indice|medio|anular|menique|pulgar|mano|pie|punta|ojo|parpado)/.test(d.n)) b.rotation.order = 'YXZ';
+  }
+  const grupo = new THREE.Group();
+  grupo.name = 'persona';
+  grupo.add(huesos.raiz);
+  const cuerpo = crearCuerpo(nombre, huesos, { sombra: o.sombra !== false });
+  grupo.add(cuerpo.contenedor);
+  grupo.scale.setScalar(altura / 1.75);
+  grupo.updateMatrixWorld(true);
+
+  const km = D.gMano;
+  const manoD = new THREE.Object3D(), manoI = new THREE.Object3D();
+  manoD.position.set(0.028 * km, -0.072 * km, 0.014 * km); manoI.position.set(-0.028 * km, -0.072 * km, 0.014 * km);
+  huesos.manoD.add(manoD); huesos.manoI.add(manoI);
+
+  const F = { ...proporciones(mujer), yCabeza: D.art.cabeza[1], yMuslo: D.art.musloD[1], gMano: km };
+  const h = {
+    grupo, huesos, esqueleto: null, mallas: cuerpo.mallas, materiales: {}, manoD, manoI, altura, mujer, opciones: o,
+    bind, F, real: true, avatar: nombre, datos: D, listo: cuerpo.listo, testigo: cuerpo.testigo,
+  };
+  accesorios(h, o);
+  instalarControl(h);
+  return h;
+}
+
+// Medidas de la pierna de la figura de referencia (la que se dibuja por código), con las que se escribieron las poses.
+const REF_PIERNA = { muslo: [0.096, -0.022, 0], pierna: [0.006, -0.425, 0.006], pie: [0.002, -0.417, -0.031], punta: [0.006, -0.061, 0.143], tobillo: 0.086, planta: 0.025 };
+const _qs = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], _vs = new THREE.Vector3();
+// Altura del punto más bajo de las dos suelas (talón, planta y punta) en el marco de la persona, con las rotaciones
+// actuales de los huesos. Con `ref` se usan las medidas de la figura de referencia; sin él, las del avatar (`art`).
+function alturaSuelas(huesos, yCadera, ref, art) {
+  let minimo = Infinity;
+  const [qM, qP, qF, qT] = _qs;
+  for (const L of ['D', 'I']) {
+    const s = L === 'D' ? -1 : 1;
+    const M = huesos['muslo' + L], P = huesos['pierna' + L], F = huesos['pie' + L], T = huesos['punta' + L];
+    qM.copy(huesos.cadera.quaternion);
+    const dy = (q, v, sx) => _vs.set(v.x !== undefined ? v.x : v[0] * sx, v.y !== undefined ? v.y : v[1], v.z !== undefined ? v.z : v[2]).applyQuaternion(q).y;
+    let y = yCadera + dy(qM, ref ? ref.muslo : M.position, s);
+    qM.multiply(M.quaternion); y += dy(qM, ref ? ref.pierna : P.position, s);
+    qP.copy(qM).multiply(P.quaternion); y += dy(qP, ref ? ref.pie : F.position, s);
+    qF.copy(qP).multiply(F.quaternion);
+    const hT = ref ? ref.tobillo : art['pie' + L][1], hP = ref ? ref.planta : art['punta' + L][1];
+    const talon = y + _vs.set(0, -hT, -0.055).applyQuaternion(qF).y;
+    const yPunta = y + dy(qF, ref ? ref.punta : T.position, s);
+    const planta = yPunta + _vs.set(0, -hP, 0).applyQuaternion(qF).y;
+    qT.copy(qF).multiply(T.quaternion);
+    const punta = yPunta + _vs.set(0, -hP, 0.075).applyQuaternion(qT).y;
+    minimo = Math.min(minimo, talon, planta, punta);
+  }
+  return minimo;
+}
+
+// Apoya un pie que quedó a poca altura del suelo: la rodilla se estira lo necesario (IK de dos huesos en el marco de la
+// persona) y el pie conserva su orientación. Solo actúa cerca del suelo, para no bajar el pie que va en el aire al caminar.
+const _pp = { H: new THREE.Vector3(), A: new THREE.Vector3(), P: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(),
+  qM: new THREE.Quaternion(), qP: new THREE.Quaternion(), qF: new THREE.Quaternion(), qT: new THREE.Quaternion(), q: new THREE.Quaternion() };
+function plantarPie(huesos, L, art, peso) {
+  const { H, A, P, v, w, qM, qP, qF, qT, q } = _pp;
+  const C = huesos.cadera, M = huesos['muslo' + L], R = huesos['pierna' + L], F = huesos['pie' + L], T = huesos['punta' + L];
+  H.copy(M.position).applyQuaternion(C.quaternion).add(C.position);
+  qM.copy(C.quaternion).multiply(M.quaternion);
+  qP.copy(qM).multiply(R.quaternion);
+  A.copy(R.position).applyQuaternion(qM).add(H).add(v.copy(F.position).applyQuaternion(qP));
+  qF.copy(qP).multiply(F.quaternion); qT.copy(qF).multiply(T.quaternion);
+  const hT = art['pie' + L][1], hP = art['punta' + L][1];
+  P.copy(T.position).applyQuaternion(qF).add(A);
+  const yMin = Math.min(A.y + v.set(0, -hT, -0.055).applyQuaternion(qF).y, P.y + v.set(0, -hP, 0).applyQuaternion(qF).y, P.y + v.set(0, -hP, 0.075).applyQuaternion(qT).y);
+  const baja = -yMin * (1 - sstep(0.02, 0.07, yMin)) * peso;
+  if (Math.abs(baja) < 2e-4) return;
+  A.y += baja;
+  // rodilla: ángulo que deja el tobillo a la distancia pedida de la cadera
+  const l1 = R.position.length(), l2 = F.position.length();
+  const d = clamp(v.copy(A).sub(H).length(), Math.abs(l1 - l2) + 1e-4, l1 + l2 - 1e-4);
+  const interior = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+  const b1 = Math.atan2(-R.position.z, -R.position.y), b2 = Math.atan2(-F.position.z, -F.position.y);
+  R.rotation.x = Math.max(0, Math.PI - interior + b1 - b2);
+  // muslo: gira lo mínimo para que el tobillo quede en su sitio
+  v.copy(F.position).applyQuaternion(R.quaternion).add(R.position).applyQuaternion(qM).normalize();
+  w.copy(A).sub(H).normalize();
+  qM.premultiply(q.setFromUnitVectors(v, w));
+  M.quaternion.copy(q.copy(C.quaternion).invert().multiply(qM));
+  // el pie conserva la orientación que tenía
+  qP.copy(qM).multiply(R.quaternion);
+  F.quaternion.copy(qP.invert().multiply(qF));
+}
+
 // ------------------------------------------------------------------ control: poses, animaciones, mirada, IK
 function instalarControl(h) {
   const { huesos, bind, F } = h;
@@ -1348,6 +1470,8 @@ function instalarControl(h) {
     const c = typeof v === 'object' && v ? v.c : v ?? 0.22, ci = typeof v === 'object' && v ? v.indice ?? c : c;
     for (const d of ['indice', 'medio', 'anular', 'menique']) {
       const cc = d === 'indice' ? ci : d === 'menique' ? Math.min(1, c * 1.1 + 0.05) : c;
+      // el avatar realista trae tres falanges y los dedos algo curvados de origen: cada articulación gira menos
+      if (h.real) { huesos[d + L + '1'].rotation.set(0, 0, s * (1.2 * cc - 0.06)); huesos[d + L + '2'].rotation.set(0, 0, s * (1.25 * cc - 0.04)); continue; }
       huesos[d + L + '1'].rotation.set(0, 0, s * (0.08 + 1.4 * cc));
       huesos[d + L + '2'].rotation.set(0, 0, s * (0.12 + 1.5 * cc));
     }
@@ -1362,11 +1486,28 @@ function instalarControl(h) {
       if (r) b.rotation.set(r[0], r[1], r[2]); else b.rotation.set(0, 0, 0);
     }
     const c0 = bind.get('cadera'), dp = pose._pos || [0, 0, 0];
-    huesos.cadera.position.set(c0.x + dp[0], c0.y + dp[1], c0.z + dp[2]);
+    let dy = dp[1];
+    if (h.real) {
+      // las piernas del avatar no miden lo mismo que las de la figura de referencia: de pie o agachado, la bajada de la
+      // cadera se escala con el largo de las piernas; sentado, la cadera queda a la altura del asiento
+      const abs = pose._abs ?? 0, ym = F.yMuslo;
+      dy = lerp(dp[1] * (ym / 0.928), dp[1] + 0.928 - ym, abs);
+    }
+    huesos.cadera.position.set(c0.x + dp[0], c0.y + dy, c0.z + dp[2]);
     // los pies no giran con la cadera
     const yc = huesos.cadera.rotation.y, xc = huesos.cadera.rotation.x;
     if (yc) { huesos.musloD.rotation.y -= yc; huesos.musloI.rotation.y -= yc; }
     if (xc) { huesos.musloD.rotation.x -= xc; huesos.musloI.rotation.x -= xc; } // la pelvis se inclina sin mover los muslos
+    // los pies pisan: el cuerpo sube o baja hasta que la suela más baja toca el suelo (o queda a la altura que tenía en
+    // la figura de referencia, si la pose es en el aire o sobre un peldaño) y la otra pierna se estira hasta apoyar
+    const abs = pose._abs ?? 0;
+    if (h.real && abs < 1) {
+      const nueva = alturaSuelas(huesos, huesos.cadera.position.y, null, h.datos.art);
+      const vieja = alturaSuelas(huesos, 0.95 + dp[1], REF_PIERNA, null);
+      const meta = vieja <= 0 ? 0 : vieja * sstep(0, 0.06, vieja);
+      huesos.cadera.position.y += (meta - nueva) * (1 - abs);
+      if (vieja < 0.07) { plantarPie(huesos, 'D', h.datos.art, 1 - abs); plantarPie(huesos, 'I', h.datos.art, 1 - abs); }
+    }
     aplicarDedos('D', pose.dedosD); aplicarDedos('I', pose.dedosI);
   };
 
@@ -1528,7 +1669,9 @@ function instalarControl(h) {
     if (st.tParpadeo <= 0 && st.parpadeo < 0) { st.parpadeo = 0; st.tParpadeo = 2.2 + Math.random() * 3.5; }
     let cierre = 0;
     if (st.parpadeo >= 0) { st.parpadeo += dt; const k = st.parpadeo / 0.17; cierre = Math.sin(Math.PI * Math.min(1, k)); if (k >= 1) st.parpadeo = -1; }
-    const lid = 0.86 * cierre + 0.55 * Math.max(0, st.ojoPitch) * (1 - cierre) - 0.15 * Math.max(0, -st.ojoPitch);
+    // en reposo el párpado cubre un poco el ojo (al sol nadie lo lleva abierto del todo), distinto en cada persona
+    st.reposoParpado ??= 0.11 + Math.random() * 0.07;
+    const lid = st.reposoParpado + (0.86 - st.reposoParpado) * cierre + 0.55 * Math.max(0, st.ojoPitch) * (1 - cierre) - 0.15 * Math.max(0, -st.ojoPitch) * (1 - cierre);
     huesos.parpadoD.rotation.set(lid, 0, 0); huesos.parpadoI.rotation.set(lid, 0, 0);
     h.grupo.updateMatrixWorld(true);
     // herramienta en las dos manos

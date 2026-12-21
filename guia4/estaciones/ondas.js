@@ -872,6 +872,7 @@ void main() {`)
     const miraP = new THREE.Object3D(); miraP.position.set(P.x, YA + 0.04, P.z); esc.add(miraP);
     const LZ = { x: VR0[0] - 1.6, z: VR0[2] - 0.4 };
     const lanzadora = kit.persona({
+      avatar: 'Female_Adult_17',
       preset: 'civilMujer', semilla: 23, altura: 1.68, manga: 'larga', colorSuperior: '#a3412c', colorInferior: '#2f3e58', colorPelo: kit.PELOS.castanoOscuro,
       piel: kit.PIELES[2], padre: esc, x: LZ.x, y: CUB, z: LZ.z, ry: Math.atan2(P.x - LZ.x, P.z - LZ.z) - 0.25,
     });
@@ -879,6 +880,7 @@ void main() {`)
     // pescador: sentado en el costado del cabezal, cerca del frente, con las piernas colgando sobre el agua
     const PZ = { x: XP - 1.5, z: Z_FIN + 0.33, ry: Math.atan2(0.85, -0.5) }; // a la derecha del centro: no queda tras el gráfico de VR
     const pescador = kit.persona({
+      avatar: 'Male_Adult_05',
       preset: 'civil', semilla: 41, altura: 1.74, superior: 'parka', colorSuperior: '#55603f', inferior: 'trabajo', colorInferior: '#4b4639', calzado: 'botas',
       barba: 'barba', pelo: 'corto', colorPelo: kit.PELOS.canoso, piel: kit.PIELES[3], padre: esc, x: PZ.x, y: CUB, z: PZ.z, ry: PZ.ry,
     });
@@ -922,6 +924,7 @@ void main() {`)
       const gorro = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texDe(c), roughness: 1, metalness: 0, side: THREE.DoubleSide }));
       gorro.castShadow = true; gorro.receiveShadow = true;
       pescador.huesos.cabeza.add(gorro);
+      pescador.cubrirPelo?.(gorro, { ala: HC.y + B * Math.sin(0.29), mx: 0.025, my: 0.012, mz: 0.025 }); // desde el borde delantero del gorro hacia arriba
     }
     // caña de pescar: puño de corcho, porta carrete, carrete, anillas y puntera fina (a lo largo de +y)
     const LC = 2.45;

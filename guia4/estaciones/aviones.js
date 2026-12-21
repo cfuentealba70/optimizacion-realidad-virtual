@@ -1147,7 +1147,7 @@ export default {
     // ------------------------------------------------------------ personas
     // controladora de pie al otro lado de la mesa: con la tablilla en la mano izquierda, señala con el índice el avión B
     // (la muñeca derecha va hacia un punto sobre B) y lo sigue con la mirada
-    const ella = kit.persona({ preset: 'controladora', semilla: 23, padre: s0, x: -0.36, z: -1.42, ry: 0, colorSuperior: '#cfdcea', piel: kit.PIELES[2], colorPelo: kit.PELOS.castanoOscuro, ojos: kit.OJOS.avellana });
+    const ella = kit.persona({ avatar: 'Female_Adult_15', preset: 'controladora', semilla: 23, padre: s0, x: -0.36, z: -1.42, ry: 0, colorSuperior: '#cfdcea', piel: kit.PIELES[2], colorPelo: kit.PELOS.castanoOscuro, ojos: kit.OJOS.avellana });
     ella.posar({
       ...kit.POSES.reposo(), columna: [0.09, 0, 0], pecho: [0.07, -0.08, 0], cuello: [0.04, 0, 0],
       musloD: [0.03, 0, -0.07], piernaD: [0.07, 0, 0], pieD: [-0.05, 0, 0.07], musloI: [-0.05, 0, 0.04], piernaI: [0.02, 0, 0], pieI: [0.03, 0, -0.04],
@@ -1169,7 +1169,7 @@ export default {
     ella.alcanzar('D', objSenal); ella.alcanzar('I', agarre); ella.mirar(avB);
 
     // controlador sentado en su puesto: las manos sobre el teclado (escribe) y la mirada en el radar o en la lista
-    const el = kit.persona({ preset: 'controlador', semilla: 8, padre: s0, x: 0.75, z: -2.08, ry: Math.PI, superior: 'polera', manga: 'corta', colorSuperior: '#2b3d57', barba: 'sombra', pelo: 'entradas', colorPelo: kit.PELOS.negro, piel: kit.PIELES[4], lentes: true });
+    const el = kit.persona({ avatar: 'Business_Male_06', preset: 'controlador', semilla: 8, padre: s0, x: 0.75, z: -2.08, ry: Math.PI, superior: 'polera', manga: 'corta', colorSuperior: '#2b3d57', barba: 'sombra', pelo: 'entradas', colorPelo: kit.PELOS.negro, piel: kit.PIELES[4], lentes: true });
     el.posar({ ...kit.POSES.sentado(0.47), columna: [0.1, 0, 0], pecho: [0.06, 0, 0], antebrazoD: [-1.2, 1.1, 0], antebrazoI: [-1.2, -1.1, 0], manoD: [-0.25, 0, 0.1], manoI: [-0.25, 0, -0.1], dedosD: 0.38, dedosI: 0.38 });
     const teclaD = V(), teclaI = V();
     const baseD = V(0.75 + 0.095, PISO + 0.795, ZC - 0.08), baseI = V(0.75 - 0.095, PISO + 0.795, ZC - 0.08);

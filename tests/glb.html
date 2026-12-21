@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Modelo · prueba</title>
+<style>html, body { margin: 0; height: 100%; background: #9fb8d0; overflow: hidden; } #app { position: fixed; inset: 0; }</style>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+// Visor de un GLB suelto. Parámetros: m=ruta  cam=x,y,z  mira=x,y,z  fov=  ny=-1 (invierte el verde del mapa de normales)
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createSky } from '../src/common/sky.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? q.get(k).split(',').map(Number) : d);
+const W = Number(q.get('w') || 1280), H = Number(q.get('h') || 720);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.82;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const sky = createSky(scene, renderer, { elevation: 34, azimuth: 205, turbidity: 3.2, rayleigh: 1.2, sunIntensity: 3.5, fogDensity: 0.0016 });
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6d6a55, 0.3));
+scene.environmentIntensity = 0.28;
+sky.setShadow(new THREE.Vector3(0, 0, 0), 4, { size: 2048, bias: -0.0004, normalBias: 0.02 });
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x8b8474, roughness: 1 }));
+suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; scene.add(suelo);
+const camera = new THREE.PerspectiveCamera(Number(q.get('fov') || 35), W / H, 0.02, 500);
+camera.position.set(...num('cam', [0, 1.5, 3.6]));
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(...num('mira', [0, 1.0, 0])); orbit.update();
+const rutas = (q.get('m') || 'assets/personas/Construction_Male_05.glb').split(',');
+const loader = new GLTFLoader();
+window.__listo = false;
+Promise.all(rutas.map((r) => loader.loadAsync('../' + r))).then((gs) => {
+  gs.forEach((g, k) => {
+    g.scene.position.x = (k - (gs.length - 1) / 2) * 1.5;
+    g.scene.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        if (q.has('ny') && o.material.normalMap) o.material.normalScale.set(1, Number(q.get('ny')));
+        if (q.has('sinN')) o.material.normalMap = null;
+      }
+    });
+    scene.add(g.scene);
+  });
+  window.__gltf = gs; window.__listo = true;
+  renderer.render(scene, camera);
+});
+window.__foto = (nombre) => { orbit.update(); renderer.render(scene, camera); return fetch('http://127.0.0.1:8127/' + nombre, { method: 'POST', body: renderer.domElement.toDataURL('image/jpeg', 0.92) }).then((r) => r.status); };
+window.__ver = (cam, mira) => { camera.position.set(...cam); orbit.target.set(...mira); orbit.update(); };
+renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

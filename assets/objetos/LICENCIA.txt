@@ -1,0 +1,67 @@
+Objetos escaneados de la obra
+=============================
+
+Los modelos de esta carpeta provienen de Poly Haven (https://polyhaven.com) y están en el dominio público (CC0 1.0).
+Se descargaron a 1k y se empaquetaron con tools/objetos/preparar.py, con las texturas reducidas a 512 px, las piezas de
+un mismo material unidas y las mallas de más de 6.000 triángulos simplificadas con gltfpack (meshoptimizer). Cada objeto
+tiene además una versión liviana para las gafas autónomas (<objeto>.ligero.glb: texturas de 256 px y unos 1.500
+triángulos), derivada del mismo modelo.
+
+  wooden_picnic_table.glb        «Wooden Picnic Table»          https://polyhaven.com/a/wooden_picnic_table
+  barrel_01.glb                  «Barrel 01»                    https://polyhaven.com/a/Barrel_01
+  barrel_03.glb                  «Barrel 03»                    https://polyhaven.com/a/barrel_03
+  old_tyre.glb                   «Old Tyre»                     https://polyhaven.com/a/old_tyre
+  wooden_crate_02.glb            «Wooden Crate 02»              https://polyhaven.com/a/wooden_crate_02
+  plastic_monobloc_chair_01.glb  «Plastic Monobloc Chair 01»    https://polyhaven.com/a/plastic_monobloc_chair_01
+  metal_toolbox.glb              «Metal Toolbox»                https://polyhaven.com/a/metal_toolbox
+  metal_tool_chest.glb           «Metal Tool Chest»             https://polyhaven.com/a/metal_tool_chest
+  portable_generator.glb         «Portable Generator»           https://polyhaven.com/a/portable_generator
+  hand_truck.glb                 «Hand Truck»                   https://polyhaven.com/a/hand_truck
+  metal_jerrycan_green.glb       «Metal Jerrycan Green»         https://polyhaven.com/a/metal_jerrycan_green
+  wooden_ladder_02.glb           «Wooden Ladder 02»             https://polyhaven.com/a/wooden_ladder_02
+  plastic_crate_02.glb           «Plastic Crate 02»             https://polyhaven.com/a/plastic_crate_02
+  propane_tank.glb               «Propane Tank»                 https://polyhaven.com/a/propane_tank
+  cardboard_box_01.glb           «Cardboard Box 01»             https://polyhaven.com/a/cardboard_box_01
+  sledgehammer_01.glb            «Sledgehammer 01»              https://polyhaven.com/a/sledgehammer_01
+  trashbag.glb                   «Trashbag»                     https://polyhaven.com/a/trashbag
+  painted_wooden_bench.glb       «Painted Wooden Bench»         https://polyhaven.com/a/painted_wooden_bench
+  cement_bag.glb                 «Cement Bag»                   https://polyhaven.com/a/cement_bag
+  concrete_road_barrier_02.glb   «Concrete Road Barrier 02»     https://polyhaven.com/a/concrete_road_barrier_02
+  old_military_compressor.glb    «Old Military Compressor»      https://polyhaven.com/a/old_military_compressor
+  industrial_storage_cart.glb    «Industrial Storage Cart»      https://polyhaven.com/a/industrial_storage_cart
+  portable_welding_cart.glb      «Portable Welding Cart»        https://polyhaven.com/a/portable_welding_cart
+  lifebuoy.glb                   «Lifebuoy»                     https://polyhaven.com/a/lifebuoy
+  drill_01.glb                   «Drill 01»                     https://polyhaven.com/a/Drill_01
+  utility_box_01.glb             «Utility Box 01»               https://polyhaven.com/a/utility_box_01
+  utility_box_02.glb             «Utility Box 02»               https://polyhaven.com/a/utility_box_02
+  tool_cart.glb                  «Tool Cart»                    https://polyhaven.com/a/tool_cart
+  rusted_spade_01.glb            «Rusted Spade 01»              https://polyhaven.com/a/rusted_spade_01
+  picke_dirty_01.glb             «Picke Dirty 01»               https://polyhaven.com/a/picke_dirty_01
+  life_jacket.glb                «Life Jacket»                  https://polyhaven.com/a/life_jacket
+  metal_trash_can.glb            «Metal Trash Can»              https://polyhaven.com/a/metal_trash_can
+  cement_bag_pila.glb            el mismo «Cement Bag» con menos triángulos, para los sacos apilados en pallets
+
+Licencia CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+
+Modelos con licencia de atribución
+----------------------------------
+
+betonera.glb, betonera.ligero.glb y carretilla.glb, carretilla.ligero.glb son obras derivadas de modelos publicados en
+Sketchfab con la licencia Creative Commons Atribución 4.0 Internacional (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+
+betonera.glb
+  Obra original: «Old concrete mixer - Scan», de fermincab (https://sketchfab.com/fermincab)
+  Fuente: https://sketchfab.com/3d-models/bf05fc1a147b43c28380d0ad7a2cac52
+  Cambios: el escaneo se redujo de 99.000 a 6.000 triángulos (1.500 en la versión liviana), con un desplegado nuevo y
+  el color horneado otra vez en una sola textura (tools/objetos/rehornear.py); se dejó a escala y apoyado en el suelo.
+
+carretilla.glb
+  Obra original: «Rusty Wheelbarrow», de MrM0lten (https://sketchfab.com/MrM0lten)
+  Fuente: https://sketchfab.com/3d-models/2be2971dbfa742c292bfff11451d5bb8
+  Cambios: se redujeron las texturas (y la malla en la versión liviana) y se dejó a escala, con la rueda hacia +x.
+
+Los archivos originales se obtuvieron de la copia que distribuye el conjunto de datos Objaverse
+(https://huggingface.co/datasets/allenai/objaverse) y se prepararon con tools/objetos/preparar_glb.py.
+Los cambios se publican con la misma licencia CC BY 4.0.

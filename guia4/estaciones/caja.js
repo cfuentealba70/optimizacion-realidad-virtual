@@ -1279,11 +1279,13 @@ export default {
 
     // ---------------------------------------------------------------- personas
     const obrero = kit.persona({
+      avatar: 'Construction_Male_04',
       preset: 'obrero', semilla: 11, padre: g, x: OBRERO[0], y: 0.013, z: OBRERO[1], ry: RYO, altura: 1.76,
       casco: null, chaleco: null, superior: 'polera', manga: 'corta', colorSuperior: '#4a6250', inferior: 'trabajo', colorInferior: '#5d5646',
       calzado: 'botas', cinturon: true, lentes: true, barba: 'bigote', pelo: 'corto', colorPelo: kit.PELOS.castanoOscuro, piel: kit.PIELES[3],
     });
     const ayudante = kit.persona({
+      avatar: 'Female_Adult_08',
       preset: 'obrera', semilla: 26, padre: g, x: AYUDA[0], y: PISO, z: AYUDA[1], ry: -0.3, altura: 1.65,
       casco: null, chaleco: 'naranjo', superior: 'polera', manga: 'larga', colorSuperior: '#5f4a6c', inferior: 'jeans', colorInferior: '#2f4058',
       calzado: 'botas', pelo: 'cola', colorPelo: kit.PELOS.negro, piel: kit.PIELES[2],

@@ -615,14 +615,7 @@ export default {
     util.push(caja(0.13, 0.03, 0.035, { x: -0.06, y: 1.36, z: -3.4, rz: -0.36, color: '#1e1e1e' }));
     util.push(caja(0.006, 0.3, 0.24, { x: -0.5, y: 0.175, z: -3.4, rz: -0.363, color: '#4f5357' }));
     util.push(tubo([-0.46, 0.29, -3.4], [-0.43, 0.37, -3.4], 0.022, { color: '#3d4043' }));
-    // sacos de cemento
-    const saco = (o, color) => {
-      const geo = new THREE.BoxGeometry(0.44, 0.13, 0.64, 4, 1, 4), p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) { const k = 1 - 0.45 * Math.max(Math.abs(p.getX(i) / 0.22), Math.abs(p.getZ(i) / 0.32)) ** 3; p.setY(i, p.getY(i) * k); }
-      geo.computeVertexNormals(); geo.translate(0, 0.065, 0);
-      return ubicar(pintar(geo, color, 0.06), o);
-    };
-    util.push(saco({ x: -3.3, y: 0.015, z: -4.7, ry: 0.2 }, '#cbb68e'), saco({ x: -2.82, y: 0.015, z: -4.62, ry: -0.1 }, '#c7b089'), saco({ x: -3.05, y: 0.11, z: -4.66, ry: 0.5 }, '#cdb994'));
+    // (los sacos de cemento son escaneados: están en la tabla UTILERIA de objetos.js)
     // letrero de advertencia en su atril
     const texLetrero = (() => {
       const [c, cx] = lienzo(256, 192);
@@ -640,26 +633,7 @@ export default {
       util.push(caja(0.62, 0.47, 0.012, { x: px, y: 0.93, z: pz, ry, color: '#2a2b2c' }));
       for (const sg of [-1, 1]) galv.push(tubo([px + sg * 0.27 * nz - nx * 0.14, 0, pz - sg * 0.27 * nx - nz * 0.14], [px + sg * 0.27 * nz - nx * 0.016, 0.72, pz - sg * 0.27 * nx - nz * 0.016], 0.014));
     }
-    // carretilla con escombros
-    {
-      const b = [[-0.24, 0.36, -0.3], [0.24, 0.36, -0.3], [0.24, 0.36, 0.32], [-0.24, 0.36, 0.32]], t = [[-0.34, 0.62, -0.42], [0.34, 0.62, -0.42], [0.34, 0.62, 0.56], [-0.34, 0.62, 0.56]];
-      const quads = [[b[0], b[1], b[2], b[3]], [b[0], t[0], t[1], b[1]], [b[1], t[1], t[2], b[2]], [b[2], t[2], t[3], b[3]], [b[3], t[3], t[0], b[0]]];
-      const pos = [], uv = [];
-      for (const [p0, p1, p2, p3] of quads) { pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); uv.push(0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0); }
-      const batea = new THREE.BufferGeometry();
-      batea.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); batea.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); batea.computeVertexNormals();
-      const piezas = [pintar(batea, '#3f6e3a', 0.04)];
-      for (let i = 0; i < 4; i++) piezas.push(tubo(t[i], t[(i + 1) % 4], 0.013, { color: '#35603a' }));
-      const rueda = new THREE.TorusGeometry(0.15, 0.05, 10, 22); rueda.rotateY(PI / 2); rueda.translate(0, 0.2, 0.68);
-      piezas.push(pintar(rueda, '#1b1b1b', 0), tubo([-0.07, 0.2, 0.68], [0.07, 0.2, 0.68], 0.06, { color: '#8d9093', seg: 14 }));
-      for (const sg of [-1, 1]) {
-        piezas.push(tubo([sg * 0.07, 0.2, 0.68], [sg * 0.2, 0.34, 0.1], 0.018, { color: '#2f3134' }), tubo([sg * 0.2, 0.34, 0.1], [sg * 0.3, 0.55, -0.95], 0.018, { color: '#2f3134' }));
-        piezas.push(tubo([sg * 0.3, 0.55, -0.95], [sg * 0.31, 0.57, -1.12], 0.022, { color: '#151515' }));
-        piezas.push(tubo([sg * 0.21, 0.37, -0.22], [sg * 0.23, 0.0, -0.3], 0.016, { color: '#2f3134' }));
-      }
-      const mc = matriz(-3.3, 0.015, 5.35, 0, -0.55, 0, 'XYZ');
-      for (const p of piezas) util.push(p.applyMatrix4(mc));
-    }
+    // (la carretilla con escombros es un modelo escaneado: está en la tabla UTILERIA de objetos.js)
 
     // ---------------------------------------------------------------- escombros y ladrillos (instancias)
     const matEscombro = kit.mat('concrete', { repeat: [1.4, 1.4], seed: 17, color: 0xffffff, roughness: 1, normalScale: 1.2 });
@@ -669,7 +643,7 @@ export default {
       const a = azar() * 2 * PI, r = 0.85 * Math.sqrt(azar()), h = 0.5 * (1 - (r / 0.85) ** 2), sz = 0.07 + azar() * 0.12;
       ponerTrozo(-1.45 + Math.cos(a) * r, Math.max(sz * 0.5, h * azar() + sz * 0.3), 4.95 + Math.sin(a) * r * 0.8, sz * 1.2, sz * 0.75, sz, azar() < 0.45 ? 0 : azar() < 0.5 ? 1 : 2);
     }
-    for (let i = 0; i < 8; i++) { const a = azar() * 2 * PI, r = azar() * 0.2; ponerTrozo(-3.3 + Math.cos(a) * r, 0.5 + azar() * 0.08, 5.35 + Math.sin(a) * r, 0.1, 0.07, 0.09, azar() < 0.5 ? 0 : 1); }
+    for (let i = 0; i < 8; i++) { const a = azar() * 2 * PI, r = azar() * 0.13; ponerTrozo(-3.34 + Math.cos(a) * r, 0.41 + azar() * 0.1, 5.42 + Math.sin(a) * r, 0.1, 0.07, 0.09, azar() < 0.5 ? 0 : 1); }   // dentro de la carretilla
     for (let i = 0; i < 9; i++) { const sz = 0.02 + azar() * 0.04; ponerTrozo(-0.12 - azar() * 0.5, sz * 0.4 + 0.015, (azar() < 0.5 ? -1 : 1) * (0.55 + azar() * 0.4), sz * 1.4, sz * 0.5, sz, 1); }
     for (let i = 0; i < 6; i++) { const sz = 0.05 + azar() * 0.05; ponerTrozo(-2.2 - azar() * 1.2, sz * 0.4 + 0.015, 6.3 + azar() * 1.2, sz * 1.3, sz * 0.6, sz, azar() < 0.5 ? 0 : 2); }
     const colorTrozo = [new THREE.Color().setRGB(1.0, 0.98, 0.94), new THREE.Color().setRGB(1.9, 1.3, 0.72), new THREE.Color().setRGB(1.25, 0.36, 0.2)];
@@ -820,11 +794,11 @@ export default {
 
     // ---------------------------------------------------------------- personas
     // Obrero junto al muro: tranquilo con los brazos cruzados; mientras la escalera resbala se lleva las manos al casco.
-    const obrero = kit.persona({ preset: 'obrero', semilla: 11, barba: 'bigote', chaleco: 'naranjo', colorSuperior: '#45563f', guantes: '#7a5f3c', padre: g, x: -2.05, z: -2.35, ry: -0.32 });
+    const obrero = kit.persona({ avatar: 'Construction_Male_07', preset: 'obrero', semilla: 11, barba: 'bigote', chaleco: 'naranjo', colorSuperior: '#45563f', guantes: '#7a5f3c', padre: g, x: -2.05, z: -2.35, ry: -0.32 });
     obrero.posar('brazosCruzados').transicion(0.01);
     obrero.mirar(focoObrero);
     // Vecina asomada a la ventana del tercer piso, con los antebrazos en el alféizar; al resbalar la escalera se tapa la boca.
-    const vecina = kit.persona({ preset: 'civilMujer', semilla: 23, manga: 'larga', colorSuperior: '#7d3046', colorPelo: kit.PELOS.castano, padre: g, x: 0.46, y: PISO * 2, z: -2.5, ry: -PI / 2 });
+    const vecina = kit.persona({ avatar: 'Female_Adult_01', preset: 'civilMujer', semilla: 23, manga: 'larga', colorSuperior: '#7d3046', colorPelo: kit.PELOS.castano, padre: g, x: 0.46, y: PISO * 2, z: -2.5, ry: -PI / 2 });
     const ASOMADA = {
       ...kit.POSES.reposo(), cadera: [0.3, 0, 0], columna: [0.3, 0.05, 0], pecho: [0.28, 0.1, 0], cuello: [-0.28, 0, 0], cabeza: [-0.2, 0, 0],
       musloD: [0.02, 0, -0.04], musloI: [0.02, 0, 0.04], piernaD: [0.02, 0, 0], piernaI: [0.02, 0, 0], pieD: [0, 0, 0.04], pieI: [0, 0, -0.04], dedosD: 0.4, dedosI: 0.4,
@@ -835,7 +809,8 @@ export default {
     const enMundo = (x, y, z) => g.localToWorld(V3(x, y, z)), dirMundo = (x, y, z) => V3(x, y, z).transformDirection(g.matrixWorld);
     const apoyoD = enMundo(-0.12, PISO * 2 + 0.99, -2.67), apoyoI = enMundo(-0.12, PISO * 2 + 0.99, -2.33);
     const poloApoyoD = dirMundo(0.4, -1, -0.5), poloApoyoI = dirMundo(0.4, -1, 0.5), poloBoca = dirMundo(0.3, -1, -0.45);
-    const boca = new THREE.Object3D(); boca.position.set(0.0, -0.06, 0.15); vecina.huesos.cabeza.add(boca);
+    // la muñeca queda bajo el mentón y la palma tapa la boca
+    const boca = new THREE.Object3D(); boca.position.set(0.01, -0.15, 0.125); vecina.huesos.cabeza.add(boca);
     const manoD = apoyoD.clone(), poloD = poloApoyoD.clone(), vTmp = V3();
     vecina.alcanzar('D', manoD, poloD, 1); vecina.alcanzar('I', apoyoI, poloApoyoI, 1);
     obrero.actualizar(0); vecina.actualizar(0);

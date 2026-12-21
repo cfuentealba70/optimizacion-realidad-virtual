@@ -1,0 +1,15 @@
+{
+  "muestras": 64,
+  "vistas": 8,
+  "sol": {"elevacion": 47.9, "azimut": 205, "intensidad": 4.6, "color": [1.0, 0.96, 0.9]},
+  "cielo": {"ganancia": 2.6, "tope": 4.0, "intensidad": 0.6, "uSol": 0.5951},
+  "suelo": [0.16, 0.19, 0.075],
+  "modelos": [
+    {"id": "jacaranda_tree", "objeto": "jacaranda_tree_LOD1", "esp": "roble", "celda": [384, 272], "altura": 15.5, "giros": [0.0, 2.4], "cerca": {"objeto": "jacaranda_tree_LOD1", "plena": [0.04, 0.03, 0.4], "liviana": [0.012, 0.008, 0.15], "agranda": 3.6, "tinte": [0.26, 0.28, 0.17]}, "pesado": true},
+    {"id": "island_tree_02", "objeto": "island_tree_02_LOD0", "esp": "roble", "celda": [384, 272], "altura": 11.0, "giros": [0.6, 3.4], "cerca": {"objeto": "island_tree_02_LOD1", "plena": [0.16, 0.2, 0.6], "liviana": [0.04, 0.05, 0.25]}},
+    {"id": "tree_small_02", "objeto": "tree_small_02_LOD0", "esp": "alamo", "celda": [224, 320], "altura": 20.0, "estira": 1.6, "giros": [0.0, 2.1, 4.2], "cerca": {"objeto": "tree_small_02_LOD1", "plena": [0.11, 0.15, 0.5], "liviana": [0.03, 0.04, 0.2], "tinte": [0.69, 0.71, 0.43]}},
+    {"id": "fir_sapling_medium", "objeto": "fir_sapling_medium_a_LOD0", "esp": "pino", "celda": [192, 320], "altura": 23.0, "giros": [0.0], "cerca": {"objeto": "fir_sapling_medium_a_LOD1", "objetoLiviano": "fir_sapling_medium_a_LOD2", "plena": [1, 1, 1], "liviana": [1, 1, 1], "tinte": [0.73, 0.84, 0.44]}},
+    {"id": "fir_sapling_medium", "objeto": "fir_sapling_medium_b_LOD0", "esp": "pino", "celda": [192, 320], "altura": 20.5, "giros": [1.3], "cerca": {"objeto": "fir_sapling_medium_b_LOD1", "objetoLiviano": "fir_sapling_medium_b_LOD2", "plena": [1, 1, 1], "liviana": [1, 1, 1], "tinte": [0.73, 0.84, 0.44]}},
+    {"id": "fir_sapling_medium", "objeto": "fir_sapling_medium_c_LOD0", "esp": "pino", "celda": [192, 320], "altura": 16.5, "giros": [2.9], "cerca": {"objeto": "fir_sapling_medium_c_LOD1", "objetoLiviano": "fir_sapling_medium_c_LOD2", "plena": [1, 1, 1], "liviana": [1, 1, 1], "tinte": [0.73, 0.84, 0.44]}}
+  ]
+}

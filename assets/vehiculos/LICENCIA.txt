@@ -1,0 +1,21 @@
+Vehículos de DeriVR
+===================
+
+Los modelos de esta carpeta son obras derivadas de modelos publicados en Sketchfab con la licencia
+Creative Commons Atribución 4.0 Internacional (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+sedan.glb y hatchback.glb
+  Obra original: «Generic passenger car pack», de Comrade1280 (https://sketchfab.com/comrade1280)
+  Fuente: https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+  Cambios: se extrajeron dos de los autos del paquete, se repintó la carrocería (rojo y azul), se llevaron las
+  texturas a WebP y se dejó cada auto en el marco de la escena.
+
+cargador.glb
+  Obra original: «JCB 409 Wheel Loader», de jstratandersen (https://sketchfab.com/jstratandersen)
+  Fuente: https://sketchfab.com/3d-models/jcb-409-wheel-loader-dd5781133cc54242a9a7a4ba16329c5a
+  Cambios: se borraron de las texturas los logotipos y el número de modelo del fabricante, se quitaron las tangentes
+  de la malla, se llevaron las texturas a WebP y se dejó el modelo a escala en el marco de la escena.
+
+Los archivos originales se obtuvieron de la copia que distribuye el conjunto de datos Objaverse
+(https://huggingface.co/datasets/allenai/objaverse) y se prepararon con tools/vehiculos/preparar.py.
+Los cambios se publican con la misma licencia CC BY 4.0.

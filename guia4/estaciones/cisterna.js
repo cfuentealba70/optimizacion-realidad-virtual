@@ -2,6 +2,7 @@
 // Alrededor está la faena: un obrero revisa la cisterna con una tableta, el capataz le explica con los planos en la mano
 // y una obrera carga la betonera con pala. Hay moldaje usado, fierro, sacos de cemento, escalera, manguera, letrero y conos.
 import { CISTERNA as M } from '../../src/math/guia4.js';
+import { ponerObjeto, pilaDeSacos } from '../objetos.js';
 
 // Revisión: rev=x:20,tapa:0,t:4.5,asa:1 fija el lado, abre la tapa, detiene la escena en t segundos o hace mirar el asa.
 const REV = (() => {
@@ -758,6 +759,7 @@ export default {
     const POSES = kit.POSES;
     // obrero que revisa la cisterna con una tableta
     const inspector = kit.persona({
+      avatar: 'Male_Adult_07',
       preset: 'obrero', semilla: 12, padre: g, x: LUG.inspector[0], z: LUG.inspector[1], ry: LUG.inspector[2],
       superior: 'parka', colorSuperior: '#4a5641', inferior: 'jeans', colorInferior: '#33435a', barba: 'sombra', pelo: 'corto',
       colorPelo: kit.PELOS.castanoOscuro, piel: kit.PIELES[2], altura: 1.75,
@@ -823,6 +825,7 @@ export default {
       },
     };
     const capataz = kit.persona({
+      avatar: 'Construction_Male_02',
       preset: 'capataz', semilla: 31, padre: g, x: LUG.capataz[0], z: LUG.capataz[1], ry: LUG.capataz[2],
       pelo: 'entradas', colorPelo: kit.PELOS.canoso, barba: 'bigote', piel: kit.PIELES[3], altura: 1.76,
     });
@@ -839,6 +842,7 @@ export default {
 
     // obrera que carga la betonera con pala
     const palera = kit.persona({
+      avatar: 'Construction_Female_01',
       preset: 'obrera', semilla: 7, padre: g, x: LUG.palera[0], z: LUG.palera[1], ry: LUG.palera[2],
       colorSuperior: '#7d3a2c', manga: 'larga', guantes: '#b8894c', casco: '#ffd23a', piel: kit.PIELES[4],
     });
@@ -974,33 +978,13 @@ export default {
     const tambor = kit.malla(geoTambor(), matTambor, { y: -0.25, padre: ejeTambor });
     const boca = new THREE.Object3D(); boca.position.set(0, 0.42, 0); ejeTambor.add(boca);
 
-    // ------------------------------------------------------------------ carretilla con hormigón
+    // ------------------------------------------------------------------ carretilla (modelo escaneado) con hormigón
     {
-      const pz = [];
-      const add = (geo, hex, v = 0.05) => pz.push(sinUV(pintar(geo, hex, v)));
-      const bat = new THREE.BoxGeometry(1, 1, 1);
-      const p = bat.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const arriba = p.getY(i) > 0, delante = p.getX(i) > 0, sz = Math.sign(p.getZ(i));
-        p.setXYZ(i, arriba ? (delante ? 0.5 : -0.44) : (delante ? 0.2 : -0.3), arriba ? 0.6 : 0.36, sz * (arriba ? 0.34 : 0.2));
-      }
-      bat.computeVertexNormals();
-      pintar(bat, 0x3d6a48, 0.03);
-      { const c = bat.attributes.color; for (let i = 8; i < 12; i++) c.setXYZ(i, 0.5, 0.49, 0.46); }
-      pz.push(sinUV(bat));
-      const T = [[0.5, 0.34], [-0.44, 0.34], [-0.44, -0.34], [0.5, -0.34]];
-      for (let k = 0; k < 4; k++) add(tubo(V(T[k][0], 0.603, T[k][1]), V(T[(k + 1) % 4][0], 0.603, T[(k + 1) % 4][1]), 0.012, 6), 0x2f5238);
-      add(ubicar(new THREE.TorusGeometry(0.15, 0.045, 8, 18), 0.64, 0.195, 0), 0x1a1a1a, 0.02);
-      add(ubicar(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 12), 0.64, 0.195, 0, Math.PI / 2), 0x8d8f8c);
-      for (const z of [-1, 1]) {
-        add(tubo(V(0.64, 0.195, z * 0.05), V(0.24, 0.37, z * 0.2), 0.012, 6), 0x2b2d2f);
-        add(tubo(V(0.32, 0.36, z * 0.21), V(-1.0, 0.56, z * 0.29), 0.016, 8), 0x2b2d2f);
-        add(tubo(V(-0.84, 0.536, z * 0.276), V(-1.03, 0.565, z * 0.293), 0.021, 8), 0x161616);
-        add(tubo(V(-0.26, 0.36, z * 0.23), V(-0.32, 0.0, z * 0.27), 0.013, 6), 0x2b2d2f);
-      }
-      add(tubo(V(-0.32, 0.02, -0.27), V(-0.32, 0.02, 0.27), 0.012, 6), 0x2b2d2f);
+      ponerObjeto('carretilla', [[LUG.carretilla[0], 0, LUG.carretilla[1], LUG.carretilla[2]]], { padre: g });
+      const hor = new THREE.SphereGeometry(1, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      hor.scale(0.25, 0.07, 0.16); hor.translate(0.08, 0.38, 0);
       const MC = new THREE.Matrix4().compose(V(LUG.carretilla[0], 0, LUG.carretilla[1]), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), LUG.carretilla[2]), UNO);
-      for (const geo of pz) { geo.applyMatrix4(MC); vc.push(geo); }
+      vc.push(sinUV(pintar(hor, 0x8b8882, 0.03)).applyMatrix4(MC));
     }
 
     // ------------------------------------------------------------------ tambor de agua, capachos, pilón y manguera
@@ -1170,32 +1154,15 @@ export default {
     const matMadera = new THREE.MeshStandardMaterial({ map: texturaMadera(), vertexColors: true, roughness: 0.84 });
     kit.malla(kit.mergeGeometries(mad), matMadera, { padre: g });
 
-    // sacos de cemento sobre el pallet (instancias), uno roto en el suelo y uno vacío
+    // sacos de cemento escaneados sobre el pallet, uno caído junto al montón y uno vacío aplastado en el suelo
     {
-      const geo = new THREE.BoxGeometry(0.62, 0.14, 0.42, 8, 2, 6), p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = x / 0.31, ny = y / 0.07, nz = z / 0.21;
-        const k = (1 - 0.62 * nx ** 6) * (1 - 0.62 * nz ** 6);
-        p.setXYZ(i, x * (1 - 0.06 * ny * ny), y * k, z * (1 - 0.08 * ny * ny));
-      }
-      geo.computeVertexNormals();
       const [qx, qz, qa] = LUG.pallet;
-      const lista = [];
-      for (let capa = 0; capa < 3; capa++) for (const [x, z] of [[-0.3, -0.22], [0.3, -0.22], [-0.3, 0.22], [0.3, 0.22]]) lista.push([x + al(-0.02, 0.02), 0.205 + capa * 0.112, z + al(-0.015, 0.015), 0, al(-0.05, 0.05) + (capa % 2 ? Math.PI : 0), 0, 1, 1]);
-      lista.push([-0.15, 0.54, -0.05, 0, Math.PI / 2 + 0.1, 0, 1, 1]);
-      lista.push([0.28, 0.56, 0.1, 0.12, Math.PI / 2 - 0.15, 0.05, 1, 1]);
-      const sacos = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: texturaSaco(), roughness: 0.95 }), lista.length + 2);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(), mp = new THREE.Matrix4().compose(V(qx, 0, qz), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), qa), UNO);
-      const col = new THREE.Color();
-      lista.forEach(([x, y, z, rx, ry, rz, sx, sy], i) => {
-        e.set(rx, ry, rz); q.setFromEuler(e); m4.compose(V(x, y, z), q, sc.set(sx, sy, 1)).premultiply(mp); sacos.setMatrixAt(i, m4);
-        col.setScalar(0.9 + azar() * 0.12); sacos.setColorAt(i, col);
-      });
-      // saco roto junto al montón y saco vacío aplastado junto al pallet
-      e.set(0.04, 1.2, 0.02); q.setFromEuler(e); m4.compose(V(-4.75, 0.04, -2.35), q, sc.set(1.08, 0.55, 1.05)); sacos.setMatrixAt(lista.length, m4); sacos.setColorAt(lista.length, col.setScalar(0.95));
-      e.set(0, 2.6, 0); q.setFromEuler(e); m4.compose(V(-4.75, 0.012, -0.95), q, sc.set(1.1, 0.1, 1.15)); sacos.setMatrixAt(lista.length + 1, m4); sacos.setColorAt(lista.length + 1, col.setScalar(0.85));
-      sacos.castShadow = true; sacos.receiveShadow = true;
-      g.add(sacos);
+      ponerObjeto('cement_bag_pila', pilaDeSacos(qx, qz, qa, 3, 0.14, { encima: 2 }), { padre: g });
+      ponerObjeto('cement_bag', [[-4.75, -0.02, -2.35, 1.2 + Math.PI / 2, 0.86]], { padre: g });
+      const vacio = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.48, 4, 3), new THREE.MeshStandardMaterial({ map: texturaSaco(), roughness: 0.95 }));
+      vacio.rotation.set(-Math.PI / 2, 0, 2.6); vacio.position.set(-4.75, 0.012, -0.95);
+      vacio.receiveShadow = true;
+      g.add(vacio);
     }
 
     // pala de repuesto clavada en el montón

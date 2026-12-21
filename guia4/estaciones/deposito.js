@@ -947,7 +947,7 @@ export default {
       if (c.length() > 0.12) c.setLength(0.12);
     };
     // operador: de pie frente al volante, con el cuerpo levemente inclinado y un pie atrás
-    const op = kit.persona({ preset: 'operador', semilla: 11, barba: 'bigote', padre: ent, x: VX - 0.47, y: Y_LOSA, z: VZ, ry: Math.PI / 2 });
+    const op = kit.persona({ avatar: 'Construction_Male_05', preset: 'operador', semilla: 11, barba: 'bigote', padre: ent, x: VX - 0.47, y: Y_LOSA, z: VZ, ry: Math.PI / 2 });
     movil(op.grupo);
     const poseOp = {
       ...kit.POSES.reposo(), columna: [0.08, 0, 0], pecho: [0.03, 0, 0], cuello: [0.02, 0, 0], cabeza: [0, 0, 0],
@@ -967,7 +967,7 @@ export default {
     };
     const puntoAro = (th, suelta, out) => out.set(VX - 0.07 * suelta, VY + Math.cos(th) * (VR + 0.03 * suelta), VZ + Math.sin(th) * (VR + 0.03 * suelta)).applyMatrix4(ent.matrixWorld);
     // ingeniera: sostiene la tableta con las dos manos y sigue con la vista la marca del indicador de nivel
-    const ing = kit.persona({ preset: 'ingeniera', semilla: 6, padre: esc, x: ING.x, y: 0.026, z: ING.z, ry: Math.atan2(16.4 - ING.x, 4.09 - ING.z) });
+    const ing = kit.persona({ avatar: 'Business_Female_01', preset: 'ingeniera', semilla: 6, padre: esc, x: ING.x, y: 0.026, z: ING.z, ry: Math.atan2(16.4 - ING.x, 4.09 - ING.z) });
     movil(ing.grupo);
     ing.posar({ ...kit.POSES.tableta(), cuello: [0.03, 0, 0], cabeza: [0, 0, 0], dedosD: 0.5, dedosI: 0.5 }).transicion(0.01);
     const tableta = new THREE.Group(); tableta.position.set(0, 1.1, 0.28); tableta.rotation.x = 1.0; ing.grupo.add(tableta);

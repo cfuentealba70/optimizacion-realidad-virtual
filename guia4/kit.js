@@ -43,6 +43,28 @@ export function crearKit(app) {
     return m;
   };
   kit.caja = (w, h, d, mat, o = {}) => kit.malla(new THREE.BoxGeometry(w, h, d), mat, o);
+  // Parche de suelo (tierra, ripio) de w × d metros: el borde es irregular y se funde con el terreno en vez de cortarse recto.
+  // El material queda translúcido y sin escribir profundidad, así que debe ser propio del parche.
+  kit.parcheSuelo = (w, d, mat, { x = 0, y = 0.012, z = 0, ry = 0, borde = 1.6, semilla = 1, padre = null } = {}) => {
+    const nx = Math.max(8, Math.round(w / 0.35)), nz = Math.max(8, Math.round(d / 0.35));
+    const geo = new THREE.PlaneGeometry(w, d, nx, nz); geo.rotateX(-Math.PI / 2);
+    const P = geo.attributes.position, col = new Float32Array(P.count * 4);
+    const ruido = (px, pz) => Math.sin(px * 0.83 + semilla * 1.7) * Math.cos(pz * 0.71 - semilla) * 0.55
+      + Math.sin(px * 2.3 - pz * 1.9 + semilla * 3.1) * 0.3 + Math.sin(px * 5.1 + pz * 4.3 + semilla) * 0.15;
+    for (let i = 0; i < P.count; i++) {
+      const px = P.getX(i), pz = P.getZ(i);
+      // distancia al borde de un rectángulo de esquinas redondeadas, hacia adentro
+      const r = Math.min(w, d) * 0.3, qx = Math.abs(px) - (w / 2 - r), qz = Math.abs(pz) - (d / 2 - r);
+      const dentro = r - (Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0));
+      let a = (dentro + ruido(px, pz) * borde * 0.55 - borde * 0.25) / borde; a = Math.min(1, Math.max(0, a)); a = a * a * (3 - 2 * a);
+      col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = 1; col[i * 4 + 3] = a;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    mat.vertexColors = true; mat.transparent = true; mat.depthWrite = false; mat.needsUpdate = true;
+    const m = kit.malla(geo, mat, { x, y, z, ry, sombra: false, padre });
+    m.renderOrder = -1;
+    return m;
+  };
   kit.cilindro = (r0, r1, h, mat, o = {}) => kit.malla(new THREE.CylinderGeometry(r1, r0, h, o.seg ?? 20), mat, o);
 
   // Tubo recto entre dos puntos (cables, barras, tirantes)
@@ -222,8 +244,40 @@ export function crearKit(app) {
   kit.persona = ({ padre = null, x = 0, y = 0, z = 0, ry = 0, ...opts } = {}) => {
     const h = crearHumano(opts);
     h.grupo.position.set(x, y, z); h.grupo.rotation.y = ry;
+    h.grupo.userData.persona = h; // para las pruebas: la persona se alcanza desde su grupo
     if (padre) padre.add(h.grupo);
     return h;
+  };
+  // Tableta de terreno en las dos manos de una persona (para la pose «tableta»). `dibujar(ctx, w, h)` pinta la pantalla;
+  // sin él se muestra un plano de obra con una tabla de datos.
+  let texTabletaGenerica = null;
+  const matCuerpoTableta = new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.55 });
+  kit.tableta = (h, { padre = null, dibujar = null } = {}) => {
+    const lienzo = () => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 176;
+      const x = c.getContext('2d');
+      if (dibujar) dibujar(x, 256, 176);
+      else {
+        x.fillStyle = '#eef1f4'; x.fillRect(0, 0, 256, 176);
+        x.fillStyle = '#1f3d63'; x.fillRect(0, 0, 256, 24);
+        x.fillStyle = '#dfe6ee'; x.fillRect(10, 7, 90, 10);
+        x.fillStyle = '#cfe0c9'; x.fillRect(10, 34, 136, 132);
+        x.strokeStyle = '#7f9a76'; x.lineWidth = 1;
+        for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(10, 34 + i * 22); x.lineTo(146, 34 + i * 22); x.moveTo(10 + i * 22.6, 34); x.lineTo(10 + i * 22.6, 166); x.stroke(); }
+        x.strokeStyle = '#c0392b'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 150); x.lineTo(60, 96); x.lineTo(104, 112); x.lineTo(134, 52); x.stroke();
+        x.fillStyle = '#c0392b'; for (const [px, py] of [[22, 150], [60, 96], [104, 112], [134, 52]]) { x.beginPath(); x.arc(px, py, 4, 0, 7); x.fill(); }
+        for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#d6dde5' : '#c3ccd6'; x.fillRect(156, 36 + i * 21, 90, 14); x.fillStyle = '#4b5966'; x.fillRect(160, 40 + i * 21, 30 + ((i * 17) % 40), 6); }
+      }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    };
+    const tex = dibujar ? lienzo() : (texTabletaGenerica ??= lienzo());
+    const t = new THREE.Group(); t.name = 'tableta';
+    (padre ?? h.grupo.parent ?? h.grupo).add(t);
+    kit.caja(0.25, 0.175, 0.012, matCuerpoTableta, { padre: t });
+    kit.malla(new THREE.PlaneGeometry(0.226, 0.155), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5, roughness: 0.25 }), { z: 0.0065, padre: t, sombra: false });
+    h.sostener(t, { D: [0.118, -0.035, 0], I: [-0.118, -0.035, 0], arriba: [0, 0.7, 0.7] });
+    return t;
   };
   Object.assign(kit, { POSES, CLIPS, PRESETS, PIELES, PELOS, OJOS });
 

@@ -16,10 +16,12 @@
 // Galería de prueba de las personas. Parámetros de la dirección:
 //   cam=x,y,z  mira=x,y,z  (cámara)      cual=0..n  (una sola persona en el origen)
 //   pose=nombre  clip=nombre  t=segundos  (pose o instante fijo de una animación)
+//   avatares=a,b,c  (avatares realistas por nombre)  casco=color  lentes  audifonos  proc (figura dibujada por código)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createSky } from '../src/common/sky.js';
-import { crearHumano, POSES, CLIPS } from '../guia4/humano.js';
+import { crearHumano, POSES, CLIPS } from "../guia4/humano.js";
+import { avataresListos } from "../guia4/avatar.js";
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? q.get(k).split(',').map(Number) : d);
@@ -49,6 +51,9 @@ const lista = [
   { preset: 'operador', semilla: 6, barba: 'bigote' }, { preset: 'capataz', semilla: 7, pelo: 'entradas', colorPelo: '#8f8c88', barba: 'sombra' },
   { preset: 'civilMujer', semilla: 8, colorSuperior: '#2f7a6b', piel: '#8f5d3f' },
 ];
+if (q.has('avatares')) { lista.length = 0; q.get('avatares').split(',').forEach((a, k) => lista.push({ avatar: a, semilla: k + 1, mujer: /Female/.test(a), altura: /Female/.test(a) ? 1.66 : 1.76, casco: q.get('casco') || undefined, lentes: q.has('lentes'), audifonos: q.has('audifonos') })); }
+if (q.has('proc')) for (const o of lista) o.procedural = true;
+if (q.has('avatar')) for (const o of lista) o.avatar = q.get('avatar');
 const cual = q.has('cual') ? [Number(q.get('cual'))] : lista.map((_, i) => i);
 const personas = cual.map((i, k) => {
   const h = crearHumano(lista[i]);
@@ -81,7 +86,8 @@ function cuadro() {
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(cuadro);
-window.__personas = personas;
+window.__personas = personas; window.__listos = avataresListos; window.__r = { renderer, scene, camera, orbit };
+window.__foto = async (nombre) => { await avataresListos(); for (const h of personas) { if (clip && tFijo !== null) h.fijarClip(clip, tFijo); else h.actualizar(0.016); } orbit.update(); renderer.render(scene, camera); const r = await fetch("http://127.0.0.1:8127/" + nombre, { method: "POST", body: renderer.domElement.toDataURL("image/jpeg", 0.92) }); return r.status; };
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 </script>
 </body>

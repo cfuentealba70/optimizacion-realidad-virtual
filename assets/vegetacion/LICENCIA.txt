@@ -1,0 +1,36 @@
+Vegetación de DeriVR
+====================
+
+Las imágenes de esta carpeta se componen con fotografías de modelos de Poly Haven (https://polyhaven.com), todos con
+licencia CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/):
+
+- «Island Tree 02» (https://polyhaven.com/a/island_tree_02): hojas sueltas, usadas en los racimos de roble, álamo y arbusto.
+- «Fir Tree 01» (https://polyhaven.com/a/fir_tree_01): ramillas, usadas en la rama de pino.
+- «Grass Medium 02» (https://polyhaven.com/a/grass_medium_02): briznas verdes y secas de las matas de pasto y de los juncos.
+- «Grass Medium 01» (https://polyhaven.com/a/grass_medium_01): matas completas, al pie de las matas de pasto.
+- «Grass Bermuda 01» (https://polyhaven.com/a/grass_bermuda_01): brotes y espigas.
+- «Weed Plant 02» (https://polyhaven.com/a/weed_plant_02): hojas anchas de la maleza.
+
+De cada uno de esos modelos se usan solo los mapas de color y de transparencia.
+
+Los robles, álamos y pinos de la obra y del valle del río son árboles completos de la misma biblioteca (CC0):
+
+- «Jacaranda Tree» (https://polyhaven.com/a/jacaranda_tree) e «Island Tree 02» (https://polyhaven.com/a/island_tree_02): robles.
+- «Tree Small 02» (https://polyhaven.com/a/tree_small_02): álamos, estirado a lo alto.
+- «Fir Sapling Medium» (https://polyhaven.com/a/fir_sapling_medium): pinos (sus tres ejemplares).
+
+Archivos:
+
+  arboles.webp          ocho vistas de cada variante de árbol, dibujadas con el sol y el cielo de la escena (4096 x 2048)
+  arboles.ligero.webp   las mismas vistas a la mitad del tamaño, para las gafas
+  arboles_sombra.webp   sombra de cada variante sobre el suelo
+  arboles.json          lugar de cada vista en el atlas, tamaño del árbol y de su sombra
+  arbol_<modelo>.glb    malla del árbol para verlo de cerca (con .ligero, la versión de las gafas): una fracción de las
+                        hojas del modelo, agrandadas, y la madera simplificada
+
+  follaje.webp   racimos de hojas y matas de pasto del atlas de vegetación de la obra (guia4/entorno.js)
+  juncos.webp    juncos de la orilla del río (guia4/estaciones/rio.js)
+  borde.webp     pasto y hojas del borde del camino (guia4/estaciones/autos.js)
+
+Las tres imágenes de hojas, pasto y juncos se regeneran con tools/follaje/preparar.py; los árboles, con los guiones de
+tools/arboles/ (hornear.py y exportar.py corren dentro de Blender; armar.py y empacar.py dejan los archivos finales).

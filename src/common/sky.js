@@ -64,6 +64,8 @@ export function createSky(scene, renderer, opts = {}) {
     // Ajusta el volumen de sombras alrededor de un centro
     setShadow(center, half, { size = 2048, bias = -0.0004, normalBias = 0.4 } = {}) {
       light.castShadow = true;
+      // el mapa se crea una sola vez: si cambia el tamaño pedido, se libera para que se vuelva a crear
+      if (light.shadow.map && light.shadow.mapSize.x !== size) { light.shadow.map.dispose(); light.shadow.map = null; }
       light.shadow.mapSize.set(size, size);
       const c = light.shadow.camera;
       c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 10; c.far = 1600;

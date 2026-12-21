@@ -242,20 +242,20 @@ export default {
     for (const x of [-0.7, 0.7]) kit.caja(0.035, 0.035, 0.26, aceroOscuro, { x, y: -0.02, z: 0.22, padre: hoja });
     hoja.add(kit.barra([-0.75, -0.02, 0.35], [0.75, -0.02, 0.35], 0.017, aceroOscuro));
     const agarreD = new THREE.Object3D(), agarreI = new THREE.Object3D();
-    agarreD.position.set(-0.3, -0.02, 0.35); agarreI.position.set(0.3, -0.02, 0.35); hoja.add(agarreD, agarreI);
+    agarreD.position.set(0.3, -0.02, 0.35); agarreI.position.set(-0.3, -0.02, 0.35); hoja.add(agarreD, agarreI); // el obrero mira hacia −z: su derecha es +x del banco
     // canaletas ya dobladas, apiladas detrás del banco
     for (let i = 0; i < 3; i++) {
       const geo = new THREE.ExtrudeGeometry(perfil(5, 0.0018), { depth: 1.8, bevelEnabled: false });
       geo.rotateY(PI / 2); geo.translate(-0.9, 0.012 + i * 0.088, -0.72);
       kit.malla(geo, galv, { padre: banco });
     }
-    const obrero = kit.persona({ preset: 'obrero', semilla: 31, padre: banco, x: 0, z: 0.86, ry: PI, guantes: '#6b5a3c', barba: 'sombra', colorSuperior: '#3d4f63' });
+    const obrero = kit.persona({ avatar: 'Construction_Male_06', preset: 'obrero', semilla: 31, padre: banco, x: 0, z: 0.86, ry: PI, guantes: '#6b5a3c', barba: 'sombra', colorSuperior: '#3d4f63' });
     obrero.posar({ ...kit.POSES.reposo(), columna: [0.2, 0, 0], pecho: [0.12, 0, 0], cuello: [0.1, 0, 0], dedosD: 0.85, dedosI: 0.85 }).transicion(0.01);
     const vD = V(), vI = V();
     obrero.alcanzar('D', vD); obrero.alcanzar('I', vI);
     const ojoBanco = new THREE.Object3D(); ojoBanco.position.set(0, 0.95, 0.1); banco.add(ojoBanco);
     // capataz que revisa la canaleta del alero
-    const capataz = kit.persona({ preset: 'capataz', semilla: 9, padre: g, x: -0.9, z: 1.5, ry: -0.7, colorPelo: kit.PELOS.canoso });
+    const capataz = kit.persona({ avatar: 'Construction_Male_02', preset: 'capataz', semilla: 9, padre: g, x: -0.9, z: 1.5, ry: -0.7, colorPelo: kit.PELOS.canoso });
     capataz.posar('brazosCruzados').transicion(0.01);
     const ojoCan = new THREE.Object3D(); ojoCan.position.set(0.5, yCan, zCan); g.add(ojoCan);
 

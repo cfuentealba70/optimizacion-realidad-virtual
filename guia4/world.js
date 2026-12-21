@@ -5,10 +5,13 @@ import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createApp, loading } from '../src/common/app.js';
 import { createSky } from '../src/common/sky.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { cieloFotografico } from '../src/common/cielo-foto.js';
 import { surfaceMaterial, makeSurface, fbm, mulberry32, fotoTex, fotosActivas } from '../src/common/textures.js';
 import { createPanel, THEME, font } from '../src/common/panel.js';
 import { crearKit } from './kit.js';
+import { configurarAvatares, avataresListos, avataresPendientes } from './avatar.js';
+import { configurarVehiculos, vehiculosListos, vehiculosPendientes } from './vehiculos.js';
+import { objetosListos, objetosPendientes, ambientar } from './objetos.js';
 import { crearNarrador } from './narrador.js';
 import { tr, IDIOMA, selectorIdioma, traducirPagina } from '../src/common/i18n.js';
 
@@ -43,7 +46,7 @@ const LAYOUT = [
 ];
 const PLAZA = { pos: [0, 0], yaw: Math.PI };
 const PARAMS0 = new URLSearchParams(location.search);
-const AMBIENTE_HDR = Number(PARAMS0.get('amb') || 0.5);
+const AMBIENTE_HDR = Number(PARAMS0.get('amb') || 0.6);
 
 // ------------------------------------------------------------------ aplicación
 const app = createApp({
@@ -53,26 +56,43 @@ const app = createApp({
   exposure: 0.82, background: 0x9fb8d0, far: 30000, near: 0.05,
 });
 const { scene, renderer, camera, orbit, rig, input } = app;
-// Con la iluminación fotográfica, el mapeo neutro de Khronos conserva el tono y la saturación de las texturas mejor que ACES o AgX
-// (ACES de three.js multiplica la exposición por 1/0,6; el neutro no, por eso la exposición es mayor que antes)
-if (fotosActivas) { renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Number(PARAMS0.get('exp') || 1.15); }
+configurarAvatares({ renderer });
+configurarVehiculos({ renderer });
+// Curva de tono con la iluminación fotográfica. El mapeo neutro de Khronos conserva el tono y la saturación de las texturas,
+// pero deja la imagen plana; el fílmico (ACES) da el contraste de una fotografía (sombras densas, luces que se apagan de a
+// poco) y destiñe los colores vivos. Se usa una mezcla de los dos: contraste fílmico sin perder el color de los materiales.
+// tono=neutro deja solo el mapeo neutro, para comparar. (ACES de three.js multiplica la exposición por 1/0,6; el neutro no.)
+if (fotosActivas) {
+  renderer.toneMappingExposure = Number(PARAMS0.get('exp') || 1.05);
+  if (PARAMS0.get('tono') === 'neutro') renderer.toneMapping = THREE.NeutralToneMapping;
+  else {
+    const propia = /vec3 CustomToneMapping\( vec3 color \) \{[^}]*\}/;
+    if (propia.test(THREE.ShaderChunk.tonemapping_pars_fragment)) {
+      THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(propia,
+        'vec3 CustomToneMapping( vec3 color ) { return mix( NeutralToneMapping( color ), ACESFilmicToneMapping( color * 0.78 ), 0.6 ); }');
+      renderer.toneMapping = THREE.CustomToneMapping;
+    } else renderer.toneMapping = THREE.NeutralToneMapping;
+  }
+}
 app.locomotion.enabled = true; app.locomotion.speed = 4; app.locomotion.fly = false;
-const sky = createSky(scene, renderer, { elevation: 34, azimuth: 205, turbidity: 3.2, rayleigh: 1.2, sunIntensity: 3.5, fogDensity: 0.0016 });
-scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6d6a55, 0.3));
+// El sol va a la altura que tiene en la fotografía del cielo (assets/hdri/cielo.json), para que las sombras coincidan con él
+const SOL = { elevacion: 47.9, azimut: 205 };
+const sky = createSky(scene, renderer, { elevation: SOL.elevacion, azimuth: SOL.azimut, turbidity: 3.2, rayleigh: 1.2, sunIntensity: 4.6, fogDensity: 0.0016 });
+// Relleno mínimo: con cielo despejado la sombra es bastante más oscura que lo asoleado, y eso da el volumen
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6d6a55, 0.08));
 // El cielo físico es muy brillante como luz ambiental: se atenúa para que los materiales conserven su color
 scene.environmentIntensity = 0.28;
-// Con texturas fotográficas, la luz ambiental y los reflejos vienen de una fotografía HDR de un campo abierto (Poly Haven, CC0),
-// que aporta el cielo y también la luz que rebota en el suelo. El sol de la foto se recorta para no duplicar el sol direccional.
+// Con texturas fotográficas, el fondo, la luz ambiental y los reflejos vienen de una misma fotografía de 360° de un cielo
+// despejado con cúmulos (Poly Haven, CC0). El cielo calculado queda de respaldo mientras la foto carga.
+const GAFAS = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
 if (fotosActivas) {
-  new HDRLoader().setDataType(THREE.FloatType).load(new URL('../assets/hdri/farm_field_1k.hdr', import.meta.url).href, (hdr) => {
-    const d = hdr.image.data;
-    for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m > 4) { const k = 4 / m; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } }
-    hdr.mapping = THREE.EquirectangularReflectionMapping; hdr.needsUpdate = true;
-    const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromEquirectangular(hdr);
-    hdr.dispose(); pm.dispose();
-    scene.environment = rt.texture; scene.environmentIntensity = AMBIENTE_HDR;
-  });
+  cieloFotografico({ scene, renderer, sky, azimut: SOL.azimut, intensidad: AMBIENTE_HDR, exposicion: renderer.toneMappingExposure, ligero: GAFAS })
+    .catch((e) => console.warn('Sin cielo fotográfico:', e));
 }
+
+// Sombras del sol: en el computador el mapa tiene el doble de resolución (sombras nítidas de personas y herramientas); las
+// gafas autónomas conservan el tamaño que les permite mantener los cuadros por segundo. sombra=N fuerza un tamaño.
+const LADO_SOMBRA = Math.min(renderer.capabilities.maxTextureSize, Number(PARAMS0.get('sombra')) || (GAFAS ? 2048 : 4096));
 
 // ------------------------------------------------------------------ terreno
 const noise = new ImprovedNoise();
@@ -181,7 +201,7 @@ float ob = smoothstep(0.32, 0.68, vObra + (mac2.r - 0.5) * 0.55);
 float mz = ob * smoothstep(0.5, 0.72, mac2.r * 0.55 + mac.g * 0.45);
 vec3 cP = dosEscalas(tPastoC, uA, uB, lejos).rgb, cT = dosEscalas(tTierraC, uA * 1.1, uB * 1.1, lejos).rgb;
 vec4 oP = dosEscalas(tPastoO, uA, uB, lejos), oT = dosEscalas(tTierraO, uA * 1.1, uB * 1.1, lejos);
-vec3 pasto = cP * mix(vec3(0.97, 1.0, 0.92), vec3(0.82, 0.84, 0.8), ob);
+vec3 pasto = cP * mix(vec3(1.0, 0.97, 0.8), vec3(0.84, 0.83, 0.74), ob);
 vec3 alb = mix(pasto, cT * vec3(0.62, 0.58, 0.6), mz);
 alb *= 0.8 + 0.4 * mac.r;
 alb = mix(alb, alb * vec3(1.1, 1.03, 0.8), smoothstep(0.6, 0.9, mac.g) * (1.0 - mz) * 0.3);
@@ -195,13 +215,49 @@ mapN.xy *= normalScale * (1.0 - 0.6 * lejos);
 normal = normalize(tbn * mapN);`)
       .replace('texture2D( aoMap, vAoMapUv ).r', 'ormMezcla.r');
   };
-  mat.customProgramCacheKey = () => 'terreno-v1';
+  mat.customProgramCacheKey = () => 'terreno-v2';
   return mat;
 }
 const ground = new THREE.Mesh(gGeo, fotosActivas ? materialTerreno()
   : new THREE.MeshStandardMaterial({ vertexColors: true, map: grayDetail(G / 7), normalMap: gravelN, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 1 }));
 ground.receiveShadow = true;
 scene.add(ground);
+// Más allá del terreno detallado los cerros siguen hasta perderse en la bruma: una malla gruesa cuyas líneas calzan con el
+// borde del terreno (por dentro queda hundida, para no asomar entre las lomas). Sin ella, desde lo alto se vería dónde termina.
+// Es un disco de 1,4 km de radio: a esa distancia la bruma ya lo oculta, y así queda lejos del valle del río a escala real,
+// que está a 2,4 km de la obra y tiene su propio suelo.
+{
+  const CELDA = G / 12, N = 44, RADIO = 1380, geo = new THREE.PlaneGeometry(CELDA * N, CELDA * N, N, N);
+  geo.rotateX(-Math.PI / 2); geo.translate(SITE.x + 40, 0, SITE.z);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, sueloH(x, z));
+    const n = noise.noise(x / 260, 3.3, z / 260) * 0.5 + 0.5, m = noise.noise(x / 90, 7.7, z / 90) * 0.5 + 0.5;
+    col[i * 3] = 0.105 + 0.06 * n + 0.02 * m; col[i * 3 + 1] = 0.15 + 0.035 * n + 0.02 * m; col[i * 3 + 2] = 0.04 + 0.012 * n;
+  }
+  geo.computeVertexNormals();
+  for (let i = 0; i < pos.count; i++) {
+    const dx = Math.abs(pos.getX(i) - (SITE.x + 40)), dz = Math.abs(pos.getZ(i) - SITE.z), d = Math.max(dx, dz) - G / 2;
+    if (d < -1) pos.setY(i, pos.getY(i) - 30); else if (d < 1) pos.setY(i, pos.getY(i) - 0.4);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const indices = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (Math.hypot((i + 0.5 - N / 2) * CELDA, (j + 0.5 - N / 2) * CELDA) > RADIO) continue;
+    const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+    indices.push(a, c, b, b, c, d);
+  }
+  geo.setIndex(indices);
+  const lejano = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
+  lejano.name = 'terreno-lejano'; lejano.matrixAutoUpdate = false;
+  scene.add(lejano);
+  // Bajo todo, un llano que llega al horizonte: al volar sobre el valle del río no queda un vacío entre el valle y la obra
+  const llano = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.125, 0.165, 0.045), roughness: 1, metalness: 0 }));
+  llano.rotation.x = -Math.PI / 2; llano.position.set(SITE.x + 40, -25, SITE.z);
+  llano.name = 'llano-lejano'; llano.updateMatrix(); llano.matrixAutoUpdate = false;
+  scene.add(llano);
+}
 
 // Senderos de grava desde la plaza a cada estación cercana: una sola malla con bordes irregulares
 const SENDEROS = [];
@@ -312,11 +368,13 @@ async function importarEstaciones() {
 function construirEstacion(est) {
   if (!est || est.construida) return est;
   est.construida = true;
+  lucesEnLaminas(est.grupo);
   const t0 = performance.now();
   if (!est.error) {
     try {
       est.api = est.def.crear(kit, est) || {};
       for (const p of est.api.paneles || []) p.update(performance.now());
+      ambientar(est.id, est.grupo, sueloH);
     } catch (err) {
       console.error('Estación', est.id, err);
       est.error = err;
@@ -627,6 +685,11 @@ $('vr-slot').appendChild(app.vrButton);
 // estación abierta en su recuadro de la lámina. El panel de la estación se muestra en la lámina con su propio lienzo.
 // En realidad virtual el panel y los gráficos vuelven a estar en el espacio, frente a la persona.
 const CAPA_GRAF = 6, CAPA_PANEL = 7;
+// Las láminas dibujan la escena con una cámara que solo ve la capa de los gráficos. Con las luces fuera de esa capa, el
+// estado de luces cambiaba entre la vista principal y cada lámina, y three.js volvía a resolver el programa de todos los
+// materiales en cada cuadro. Los gráficos usan materiales sin luz: tener las luces en su capa no les cambia nada.
+function lucesEnLaminas(raiz) { raiz.traverse((o) => { if (o.isLight) o.layers.enable(CAPA_GRAF); }); }
+lucesEnLaminas(scene);
 const $esc = $('escena'), $pan = $('paneles'), $lam = $('lamina');
 const rectDe = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
 let insets = []; // [{ grafico, div, cam }]
@@ -652,13 +715,76 @@ function encuadrarGrafico(ins, r) {
 }
 const colorLamina = new THREE.Color(0x0e1724);
 
+// ------------------------------------------------------------------ estaciones quietas
+// three.js recalcula en cada cuadro la matriz de todos los objetos de la escena, se vean o no. `aquietar` deja en suspenso
+// ese recálculo para un grupo que no va a cambiar (quieto=0 en la dirección lo desactiva, para comparar).
+const ahorro = { quietud: PARAMS0.get('quieto') !== '0', poda: PARAMS0.get('huesos') !== '0', reparto: PARAMS0.get('reparto') !== '0' };
+const MATRICES_DEL_MUNDO = THREE.Object3D.prototype.updateMatrixWorld;
+const SIN_RECALCULO = function () {};
+let ultimoRepaso = 0, turnoRepaso = 0, turnoPoda = 0;
+
+// ------------------------------------------------------------------ reparto de la animación
+// Esfera que envuelve lo construido en una estación (sin las personas, que quedan dentro de ese espacio; se suma un
+// margen). Con ella se sabe si la estación entra en el encuadre. reparto=0 en la dirección lo desactiva, para comparar.
+const encuadre = new THREE.Frustum(), mEncuadre = new THREE.Matrix4();
+let cuadro = 0;
+function esferaDe(est) {
+  if (est.esfera && est.esferaPiezas === est.grupo.children.length) return est.esfera;
+  const caja = new THREE.Box3(), c = new THREE.Box3();
+  MATRICES_DEL_MUNDO.call(est.grupo, true);
+  est.grupo.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || !o.geometry) return;
+    if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); } else if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox;
+    if (!b || b.isEmpty()) return;
+    caja.union(c.copy(b).applyMatrix4(o.matrixWorld));
+  });
+  est.esfera = caja.isEmpty() ? new THREE.Sphere(est.grupo.position.clone(), 30) : caja.getBoundingSphere(new THREE.Sphere());
+  est.esfera.radius += 4;
+  est.esferaPiezas = est.grupo.children.length;
+  return est.esfera;
+}
+
+// ------------------------------------------------------------------ huesos fuera de los recorridos
+// Dos de cada tres objetos de la escena son huesos de las personas. No se dibujan, pero three.js los visita uno por uno
+// en cada pasada (vista, sombras y láminas). Una rama hecha solo de huesos se marca como no visible: el motor la salta,
+// sus matrices se siguen calculando y la malla se deforma igual. Si más tarde se le cuelga algo (una herramienta en la
+// mano), la rama vuelve a ser visible en ese mismo momento. huesos=0 en la dirección lo desactiva, para comparar.
+const AGREGAR = THREE.Object3D.prototype.add;
+function agregarYMostrar(...objs) {
+  AGREGAR.apply(this, objs);
+  if (objs.some((o) => o && !o.isBone)) for (let p = this; p; p = p.parent) if (p.userData.soloHuesos) { p.visible = true; p.userData.soloHuesos = false; }
+  return this;
+}
+function podarHuesos(raiz) {
+  if (!ahorro.poda) return;
+  const rec = (o) => {
+    const hijos = o.children, puros = [];
+    let todos = true;
+    for (let i = 0; i < hijos.length; i++) { if (rec(hijos[i])) puros.push(hijos[i]); else todos = false; }
+    if (o.isBone && todos) return true;   // rama solo de huesos: la oculta quien esté más arriba
+    for (const h of puros) {
+      if (!h.visible) continue;
+      h.visible = false; h.userData.soloHuesos = true;
+      h.traverse((b) => { b.add = agregarYMostrar; });
+    }
+    return false;
+  };
+  rec(raiz);
+}
+function aquietar(g, quieta) {
+  if (quieta === (g.updateMatrixWorld === SIN_RECALCULO)) return;
+  if (quieta) { MATRICES_DEL_MUNDO.call(g, true); g.updateMatrixWorld = SIN_RECALCULO; }
+  else delete g.updateMatrixWorld;
+}
+
 // ------------------------------------------------------------------ oclusión ambiental en el escritorio (GTAO)
 // Oscurece con suavidad los rincones, las uniones y la base de los objetos, lo que asienta la escena. Solo en el escritorio: en
 // realidad virtual la imagen se dibuja directo. Con ao=0 no se usa, con ao=1 se fuerza; si no, se apaga sola cuando el equipo no
 // alcanza unos 30 cuadros por segundo. Los módulos se cargan después de la obra, para no retrasar la primera imagen.
 const AO_PARAM = PARAMS0.get('ao');
 const SIN_UI_AO = () => renderer.xr.isPresenting;
-const ao = { listo: false, activo: AO_PARAM !== '0', forzado: AO_PARAM === '1', w: 0, h: 0, compositor: null, gtao: null, lento: 0, previo: 0, desde: 0 };
+const ao = { listo: false, activo: AO_PARAM !== '0', forzado: AO_PARAM === '1', w: 0, h: 0, compositor: null, gtao: null, lento: 0, previo: 0, desde: 0, cargando: true };
 async function prepararAO() {
   if (!ao.activo || ao.listo) return;
   // en gafas autónomas (Quest, Pico) la página se abre primero en un navegador plano: ahí no se usa, salvo con ao=1
@@ -678,6 +804,63 @@ async function prepararAO() {
     g.blendIntensity = 1;
     g.updateGtaoMaterial({ radius: 1.3, distanceExponent: 1.1, thickness: 1.8, scale: 1.45, samples: 16, distanceFallOff: 1.0 });
     g.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 7, radiusExponent: 1, rings: 2, samples: 16 });
+    // Ni el fondo del cielo ni lo translúcido que no escribe profundidad (láminas, rótulos, vidrios) dan o reciben oclusión;
+    // tampoco las mallas sin normales, que el pase dejaría en negro. Lo recortado por transparencia (hojas, pasto, juncos,
+    // mallas de cerco) se aparta de la pasada de normales, que lo vería como láminas macizas y dejaría cuadros oscuros
+    // alrededor de cada racimo, y entra en una segunda pasada con un material gemelo del suyo: conserva el recorte y escribe
+    // la normal de la cara. Así las copas se sombrean por dentro y lo que queda detrás del follaje no se trasluce sobre él.
+    // (Sumarlo solo con su profundidad, sin normales propias, deja las copas casi negras.)
+    const CAPA_RECORTE = 7, recortes = [], gemelos = new Map();
+    const gemeloDe = (m) => {
+      let t = gemelos.get(m);
+      if (t === undefined) {
+        t = null;
+        if (m.isMeshStandardMaterial) {
+          t = m.clone();
+          t.alphaToCoverage = false; t.envMap = null; t.envMapIntensity = 0;
+          t.onBeforeCompile = (sh, r) => {
+            m.onBeforeCompile?.(sh, r);
+            const fin = sh.fragmentShader.lastIndexOf('}');
+            sh.fragmentShader = `${sh.fragmentShader.slice(0, fin)}
+              gl_FragColor = vec4(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))) * 0.5 + 0.5, 1.0);
+            }`;
+          };
+          t.customProgramCacheKey = () => `ao-gemelo|${m.customProgramCacheKey?.() ?? ''}`;
+        }
+        gemelos.set(m, t);
+      }
+      // el mapa puede llegar después (fotografías que reemplazan a lo dibujado)
+      if (t && t.map !== m.map) { t.map = m.map; t.needsUpdate = true; }
+      return t;
+    };
+    g._overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      recortes.length = 0;
+      this.scene.traverse((o) => {
+        if (!o.visible) return;
+        const m = o.material;
+        const simple = o.isMesh && m && !Array.isArray(m);
+        if (simple && m.alphaTest > 0 && m.depthWrite && o.geometry.attributes.normal && gemeloDe(m)) recortes.push(o);
+        const fuera = o.isPoints || o.isLine || o.isLine2 || o.isSprite || o.name === 'cielo-foto'
+          || (simple && ((m.transparent && m.depthWrite === false) || m.alphaTest > 0 || !o.geometry.attributes.normal));
+        if (fuera) { o.visible = false; cache.push(o); }
+      });
+    };
+    const dibujarNormales = g._renderOverride;
+    g._renderOverride = function (r, material, destino, color, alfa) {
+      dibujarNormales.call(this, r, material, destino, color, alfa);
+      if (destino !== this.normalRenderTarget || !recortes.length) return;
+      const capas = this.camera.layers.mask, fondo = this.scene.background, limpia = r.autoClear, sombras = r.shadowMap.autoUpdate;
+      const propios = recortes.map((o) => o.material);
+      for (const o of recortes) { o.material = gemeloDe(o.material); o.layers.enable(CAPA_RECORTE); o.visible = true; }
+      // solo la capa de lo recortado: sin luces ni sombras, que esta pasada no usa
+      this.camera.layers.set(CAPA_RECORTE); this.scene.background = null; r.autoClear = false; r.shadowMap.autoUpdate = false;
+      r.setRenderTarget(destino);
+      try { r.render(this.scene, this.camera); } finally {
+        r.autoClear = limpia; r.shadowMap.autoUpdate = sombras; this.scene.background = fondo; this.camera.layers.mask = capas;
+        recortes.forEach((o, i) => { o.material = propios[i]; o.layers.disable(CAPA_RECORTE); o.visible = false; });   // el pase las devuelve al terminar
+      }
+    };
     comp.addPass(g);
     comp.addPass(new OutputPass());
     Object.assign(ao, { compositor: comp, gtao: g, listo: true, desde: performance.now() });
@@ -689,11 +872,17 @@ function dibujarConAO(r, re) {
   // las sombras se calculan una vez por cuadro (el pase de normales de la oclusión no las repite)
   const auto = r.shadowMap.autoUpdate;
   r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = auto;
+  // las matrices del mundo se calculan una vez: la pasada de color y la de normales dibujan la misma escena
+  const autoM = scene.matrixWorldAutoUpdate;
+  if (autoM) { scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; }
   ao.compositor.render();
+  scene.matrixWorldAutoUpdate = autoM;
   r.shadowMap.autoUpdate = auto;
   // si el equipo no alcanza ~30 cuadros por segundo durante unos segundos, se vuelve a la imagen directa
   const ahora = performance.now(), dtc = ahora - ao.previo; ao.previo = ahora;
-  if (!ao.forzado && !document.hidden && dtc < 1000 && ahora - ao.desde > 4000) {
+  // (mientras se arman las estaciones los cuadros lentos no cuentan: es la carga, no el equipo)
+  if (ao.cargando) { ao.cargando = estaciones.some((e) => !e.construida); if (!ao.cargando) ao.desde = ahora; }
+  if (!ao.forzado && !ao.cargando && !document.hidden && dtc < 1000 && ahora - ao.desde > 6000) {
     ao.lento = dtc > 36 ? ao.lento + 1 : Math.max(0, ao.lento - 2);
     if (ao.lento > 90) { ao.activo = false; console.info('Oclusión ambiental desactivada: el equipo no alcanza 30 cuadros por segundo.'); }
   }
@@ -702,21 +891,29 @@ app.renderizar = (r, sc, cam) => {
   const H = window.innerHeight, re = rectDe($esc);
   const aj = (q) => { const y = H - q.top - q.height; r.setViewport(q.left, y, q.width, q.height); r.setScissor(q.left, y, q.width, q.height); };
   r.setScissorTest(true);
+  let frescas = false;
   if (re.width > 2 && re.height > 2) {
     aj(re);
     const asp = re.width / re.height;
     if (Math.abs(cam.aspect - asp) > 1e-3) { cam.aspect = asp; cam.updateProjectionMatrix(); }
     if (ao.listo && ao.activo) dibujarConAO(r, re); else r.render(sc, cam);
+    frescas = true;
   }
+  // Las láminas de los gráficos dibujan la misma escena con otra cámara. Las matrices del mundo ya quedaron calculadas al
+  // dibujar la vista principal de este cuadro: no se recalculan (son miles de objetos) por cada lámina.
+  const autoM = sc.matrixWorldAutoUpdate;
+  if (frescas) sc.matrixWorldAutoUpdate = false;
   for (const ins of insets) {
     const rg = rectDe(ins.div);
     if (rg.width < 2 || rg.height < 2 || rg.top > H || rg.top + rg.height < 0) continue;
     encuadrarGrafico(ins, rg); aj(rg);
+    if (frescas) ins.cam.updateWorldMatrix(true, false);
     const fondo = sc.background, auto = r.shadowMap.autoUpdate;
     sc.background = colorLamina; r.shadowMap.autoUpdate = false;
     r.render(sc, ins.cam);
     sc.background = fondo; r.shadowMap.autoUpdate = auto;
   }
+  sc.matrixWorldAutoUpdate = autoM;
   r.setScissorTest(false);
   r.setViewport(0, 0, window.innerWidth, H);
 };
@@ -802,14 +999,44 @@ app.onUpdate((dt) => {
     if (renderer.xr.isPresenting && porConstruir) construirEstacion(porConstruir);
     if (renderer.xr.isPresenting && cercana && cercana.construida && dmin < 16 && cercana !== activa) { activa = cercana; menuVR?.invalidate(); narrar(activa); }
   }
-  // solo se animan las estaciones visibles y cercanas (o la abierta): las ocultas conservan su estado sin gastar tiempo
-  for (const est of estaciones) {
+  // Solo se animan las estaciones visibles y cercanas (o la abierta): las ocultas conservan su estado sin gastar tiempo.
+  // De esas, en el computador, la que queda fuera del encuadre tampoco se anima (nadie la ve) y la que se ve de lejos lo
+  // hace cuadro por medio, con el tiempo acumulado para que nada vaya más lento.
+  cuadro++;
+  const conEncuadre = ahorro.reparto && !renderer.xr.isPresenting;
+  if (conEncuadre) { camera.updateMatrixWorld(); encuadre.setFromProjectionMatrix(mEncuadre.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+  for (let i = 0; i < estaciones.length; i++) {
+    const est = estaciones[i];
+    est.enVista = false;
     if (!est.api || est.error) continue;
     if (est === activa || (est.grupo.visible && (est.distancia ?? 999) < 70)) {
-      try { est.api.actualizar?.(dt, est === activa); } catch (err) { console.error(est.id, err); est.error = err; }
+      if (est !== activa && conEncuadre) {
+        if (est.construida && !encuadre.intersectsSphere(esferaDe(est))) { est.dtPendiente = 0; continue; }
+        est.dtPendiente = (est.dtPendiente || 0) + dt;
+        if (est.distancia > 28 && (cuadro + i) % 2) { est.enVista = true; continue; }
+      } else est.dtPendiente = (est.dtPendiente || 0) + dt;
+      est.enVista = true;
+      const paso = Math.min(est.dtPendiente, 0.1); est.dtPendiente = 0;
+      try { est.api.actualizar?.(paso, est === activa); } catch (err) { console.error(est.id, err); est.error = err; }
       for (const p of est.api.paneles || []) p.update(now);
       sincronizarCapas(est);
     }
+  }
+  // Una estación que no se anima (oculta, lejos y sin abrir, o fuera del encuadre) no cambia de un cuadro a otro: sus matrices del mundo se
+  // conservan, en vez de recalcular sus cientos de objetos en cada cuadro. Mientras llegan modelos no se aquieta ninguna,
+  // para que lo que se agrega tarde quede en su lugar.
+  const cargando = avataresPendientes() + vehiculosPendientes() + objetosPendientes() > 0;
+  for (const est of estaciones) aquietar(est.grupo, ahorro.quietud && !!est.construida && !est.enVista && est !== activa && !cargando);
+  // cada cuarto de segundo se repasa una de las quietas, por si algo le llegó o se le movió mientras tanto
+  if (now - ultimoRepaso > 250) {
+    ultimoRepaso = now;
+    for (let k = 0; k < estaciones.length; k++) {
+      const est = estaciones[turnoRepaso = (turnoRepaso + 1) % estaciones.length];
+      if (est.grupo.updateMatrixWorld === SIN_RECALCULO) { MATRICES_DEL_MUNDO.call(est.grupo, true); break; }
+    }
+    // y en la misma ronda, una estación por vez (y el entorno), se apartan las ramas de huesos que hayan aparecido
+    const k = turnoPoda = (turnoPoda + 1) % (estaciones.length + 1);
+    if (k < estaciones.length) { if (estaciones[k].construida) podarHuesos(estaciones[k].grupo); } else if (entorno) podarHuesos(entorno.raiz);
   }
   // sombras alrededor de la estación activa o de la cámara
   if (now - ultimaSombra > 700) {
@@ -817,7 +1044,7 @@ app.onUpdate((dt) => {
     const so = activa?.api?.sombra?.();
     const c = so ? so.centro : activa ? activa.grupo.position : tmp;
     const half = so ? so.half : activa?.api?.radioSombra ?? 30;
-    sky.setShadow(new THREE.Vector3(c.x, 0, c.z), half, { size: 2048, bias: -0.0004, normalBias: 0.05 });
+    sky.setShadow(new THREE.Vector3(c.x, 0, c.z), half, { size: LADO_SOMBRA, bias: -0.0004, normalBias: LADO_SOMBRA > 2048 ? 0.035 : 0.05 });
     const sc = sky.light.shadow.camera; sc.near = 600 - half * 2 - 60; sc.far = 600 + half * 2 + 60; sc.updateProjectionMatrix();
   }
   if (now - ultimoDom > 120) { ultimoDom = now; for (const f of controlesDom) f(); }
@@ -959,4 +1186,4 @@ function solapes(id, { vr = false, umbral = 0.04 } = {}) {
 
 // construye de inmediato todas las estaciones que faltan (pruebas y capturas)
 function construirTodas() { for (const e of estaciones) construirEstacion(e); return estaciones.map((e) => `${e.id}: ${e.msConstruccion ?? '–'} ms`); }
-window.__g4 = { app, kit, estaciones, irA, grupoDe, sueloH, entorno, distCerco, solapes, ao, construirEstacion, construirTodas, recolocarTableros, input };
+window.__g4 = { app, kit, estaciones, irA, grupoDe, sueloH, entorno, distCerco, solapes, ao, ahorro, construirEstacion, construirTodas, recolocarTableros, input, avataresListos, vehiculosListos, objetosListos };

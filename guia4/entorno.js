@@ -6,8 +6,10 @@
 // lleva la región de la textura que se repite, así cada grupo de objetos se dibuja en una sola llamada.
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
-import { makeSurface, mulberry32 } from '../src/common/textures.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeSurface, mulberry32, fotosActivas } from '../src/common/textures.js';
 import { tr } from '../src/common/i18n.js';
+import { ponerObjeto, pilaDeSacos, ocultarLejanos, LIGERO } from './objetos.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -147,18 +149,33 @@ function piezas(malla, base = new THREE.Matrix4()) {
   return k;
 }
 
+// Luz del sol que atraviesa las hojas: el lado de la copa que da la espalda al sol toma un verde amarillo claro, más
+// intenso al mirar hacia el sol y en el contorno de la copa, donde hay menos follaje que atravesar. vTras vale 1 en las hojas.
+const HOJAS_A_CONTRALUZ = `#include <lights_fragment_begin>
+#if NUM_DIR_LIGHTS > 0
+{
+  vec3 solT = directionalLights[0].direction;
+  float haciaSolT = clamp(dot(geometryViewDir, -solT), 0.0, 1.0);
+  float espaldaT = clamp(0.55 - dot(geometryNormal, solT), 0.0, 1.0);
+  float bordeT = 1.0 - abs(dot(geometryNormal, geometryViewDir));
+  float pasoT = vTras * espaldaT * (0.2 + 0.8 * haciaSolT * haciaSolT) * (0.35 + 0.65 * bordeT);
+  reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(material.diffuseColor) * vec3(1.2, 1.3, 0.3) * pasoT;
+}
+#endif`;
+
 // ------------------------------------------------------------------ material de atlas
 // Cada vértice trae su región y la textura se repite dentro de ella con fract; textureGrad mantiene el nivel
 // de detalle en los bordes de cada repetición. viento: mece hojas y pasto; sinVolteo: las dos caras usan la misma normal;
 // mate: sin reflejos del cielo.
-function parcheAtlas(mat, { viento = false, sinVolteo = false, mate = false, clave }) {
+function parcheAtlas(mat, { viento = false, sinVolteo = false, mate = false, contraluz = false, clave }) {
   const uTiempo = { value: 0 };
   mat.userData.tiempo = uTiempo;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTiempo = uTiempo;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 region;\nattribute float flex;\nvarying vec4 vRegion;\nvarying vec2 vUvA;\nuniform float uTiempo;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRegion = region; vUvA = uv;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 region;\nattribute float flex;\nvarying vec4 vRegion;\nvarying vec2 vUvA;\nvarying float vTras;\nvarying float vHoja;\nuniform float uTiempo;')
+      // contraluz: solo el follaje de los árboles (lo que se mece y está sobre los 2 m), no el pasto ni la corteza
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRegion = region; vUvA = uv; vHoja = step(0.01, flex); vTras = vHoja * smoothstep(1.0, 2.4, position.y);');
     if (viento) {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 {
@@ -178,6 +195,8 @@ function parcheAtlas(mat, { viento = false, sinVolteo = false, mate = false, cla
     let fs = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec4 vRegion;
 varying vec2 vUvA;
+varying float vTras;
+varying float vHoja;
 vec4 atlas(sampler2D t) {
   vec2 uv = vRegion.xy + fract(vUvA) * vRegion.zw;
   return textureGrad(t, uv, dFdx(vUvA) * vRegion.zw, dFdy(vUvA) * vRegion.zw);
@@ -189,9 +208,24 @@ vec4 atlas(sampler2D t) {
     if (sinVolteo) fs = fs.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     // mate: los calcos del suelo no reflejan el cielo en ángulo rasante (se verían como franjas claras)
     if (mate) fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 0.25;');
+    if (contraluz) {
+      fs = fs.replace('#include <lights_fragment_begin>', HOJAS_A_CONTRALUZ)
+        // Lámina de hojas o de pasto vista de canto: se desvanece en vez de quedar como una raya o una película (la que
+        // va cruzada con ella se ve de frente y llena el hueco).
+        .replace('#ifdef USE_MAP\n  diffuseColor *= atlas(map);\n#endif', `#ifdef USE_MAP
+  diffuseColor *= atlas(map);
+#endif
+  {
+    vec3 caraH = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+    diffuseColor.a *= mix(1.0, smoothstep(0.05, 0.3, abs(dot(caraH, normalize(vViewPosition)))), vHoja);
+  }`)
+        // Las dos caras de una hoja comparten la normal: vista desde atrás y hacia el sol, el reflejo rasante la cubriría
+        // con un velo blanquecino. El brillo directo se atenúa y se apaga en la cara que da la espalda a quien mira.
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= mix(1.0, 0.3 * smoothstep(0.05, 0.6, dot(geometryNormal, geometryViewDir)), vHoja);');
+    }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'atlas-' + clave;
+  mat.customProgramCacheKey = () => 'atlas-' + clave + (contraluz ? '-contraluz' : '');
   return mat;
 }
 
@@ -415,6 +449,16 @@ function atlasObjetos() {
 }
 
 // ------------------------------------------------------------------ atlas de vegetación (con mipmaps que conservan la cobertura)
+// Racimos de hojas compuestos con fotografías de hojas y ramillas reales (tools/follaje/preparar.py): roble y álamo arriba,
+// pino y arbusto abajo. Se descargan antes de armar el atlas; sin ellos (o con ?foto=0) quedan los racimos dibujados.
+const FOLLAJE = await (async () => {
+  if (typeof createImageBitmap === 'undefined' || /[?&]foto=0/.test(globalThis.location?.search ?? '')) return null;
+  // fetch + createImageBitmap y no Image.decode(): este último queda en espera mientras la página no está a la vista.
+  // Si la imagen tarda más de 12 s, la obra se arma con los racimos dibujados en vez de quedarse esperando.
+  const carga = fetch(new URL('../assets/vegetacion/follaje.webp', import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((b) => createImageBitmap(b));
+  const limite = new Promise((res) => setTimeout(() => res(null), 12000));
+  try { return await Promise.race([carga, limite]); } catch (e) { console.warn('Sin follaje fotografiado:', e); return null; }
+})();
 function hoja(g, x, y, L, W, ang, fill, deltoide = false) {
   g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = fill;
   g.beginPath();
@@ -566,6 +610,10 @@ function atlasVegetacion() {
   pasto(g, 256, 768, 256, rnd, { n: 34, alto: 0.7, tono: 100, sat: 40, luz: 30, hojasAnchas: 9, flores: 6 });
   pasto(g, 512, 768, 256, rnd, { n: 90, alto: 0.55, tono: 96, sat: 48, luz: 33, seco: 0.06 });
   pasto(g, 768, 768, 256, rnd, { n: 40, alto: 0.75, tono: 88, sat: 44, luz: 36, flores: 14, seco: 0.15 });
+  if (FOLLAJE) {   // la imagen trae la misma disposición del atlas: racimos de hojas arriba a la derecha y matas de pasto abajo
+    g.clearRect(256, 0, 768, 768); g.clearRect(0, 512, 256, 512); g.clearRect(256, 768, 768, 256);
+    g.drawImage(FOLLAJE, 0, 0, N, N);
+  }
   Object.assign(R, {
     roble: reg(258, 2, 380, 380), alamo: reg(642, 2, 380, 380), pino: reg(258, 386, 380, 380), arbusto: reg(642, 386, 380, 380),
     pasto: reg(2, 514, 252, 252), pastoSeco: reg(2, 770, 252, 252), maleza: reg(258, 770, 252, 252), pastoCorto: reg(514, 770, 252, 252), flores: reg(770, 770, 252, 252),
@@ -695,29 +743,40 @@ function texturaCerco() {
 }
 
 // ------------------------------------------------------------------ árboles (modelo cercano por especie)
-// Tarjeta de hojas: normal mezclada con la dirección desde el centro de la copa (luz volumétrica) y oscurecida
-// hacia adentro (oclusión). Las dos caras usan la misma normal.
-function tarjeta(m, c, tam, reg, rnd, cc, radio, { vertical = 0, flex = 0.6, alto = 1, tinte = [1, 1, 1], giro = true }) {
+// Racimo de hojas: una tarjeta y, cruzada con ella, otra casi perpendicular (`cruz`). Así el racimo tiene cuerpo desde
+// cualquier lado: cuando una lámina queda de canto, la otra se ve de frente y el borde de la copa no se adelgaza. La normal
+// mezcla la dirección desde el centro de la copa (luz volumétrica) con la de la lámina, y el color se oscurece hacia
+// adentro (oclusión). Las dos caras usan la misma normal.
+const EJ_TARJETA = [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [-0.5, 0.5, 0, 1], [0.5, 0.5, 1, 1]];
+function tarjeta(m, c, tam, reg, rnd, cc, radio, { vertical = 0, flex = 0.6, alto = 1, tinte = [1, 1, 1], giro = true, cruz = 1 }) {
   const out = V().subVectors(c, cc); if (out.lengthSq() < 1e-6) out.set(0, 1, 0); out.normalize();
   const nrm = out.clone().add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(1.6)).normalize();
   if (vertical) { nrm.y *= 1 - vertical; nrm.normalize(); }
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), nrm);
   const rol = rnd() * TAU;
   if (giro) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), rol));
-  const ej = [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [-0.5, 0.5, 0, 1], [0.5, 0.5, 1, 1]];
-  const base = m.n;
-  for (const [x, y, u, v] of ej) {
-    const p = V(x * tam, y * tam * alto, 0).applyQuaternion(q).add(c);
-    const dir = V().subVectors(p, cc).normalize();
-    const nn = dir.multiplyScalar(0.72).add(nrm.clone().multiplyScalar(0.28)).normalize();
-    const prof = clamp(p.distanceTo(cc) / radio, 0, 1.2), ao = (0.5 + 0.5 * prof) * (0.85 + 0.15 * clamp(dir.y + 0.5, 0, 1));
-    m.v(p, nn, 0.004 + u * 0.992, 0.004 + v * 0.992, [ao * tinte[0], ao * tinte[1], ao * tinte[2]], reg, flex);
-  }
-  m.I.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
-  // registro para pintar las vistas lejanas del mismo árbol
-  if (m.racimos) {
-    const prof = clamp(c.distanceTo(cc) / radio, 0, 1.2);
-    m.racimos.push({ c: c.clone(), tam, alto, nrm, reg, rol: giro ? rol : 0, luz: (0.5 + 0.5 * prof) * (0.85 + 0.15 * clamp(out.y + 0.5, 0, 1)) * (tinte[0] + tinte[1] + tinte[2]) / 3 });
+  const lamina = (qq, t, rolL) => {
+    const nq = V(0, 0, 1).applyQuaternion(qq); if (nq.dot(out) < 0) nq.negate();
+    const base = m.n;
+    for (const [x, y, u, v] of EJ_TARJETA) {
+      const p = V(x * t, y * t * alto, 0).applyQuaternion(qq).add(c);
+      const dir = V().subVectors(p, cc).normalize();
+      const nn = dir.clone().multiplyScalar(0.72).add(nq.clone().multiplyScalar(0.28)).normalize();
+      const prof = clamp(p.distanceTo(cc) / radio, 0, 1.2), ao = (0.5 + 0.5 * prof) * (0.85 + 0.15 * clamp(dir.y + 0.5, 0, 1));
+      m.v(p, nn, 0.004 + u * 0.992, 0.004 + v * 0.992, [ao * tinte[0], ao * tinte[1], ao * tinte[2]], reg, flex);
+    }
+    m.I.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+    // registro para pintar las vistas lejanas del mismo árbol
+    if (m.racimos) {
+      const prof = clamp(c.distanceTo(cc) / radio, 0, 1.2);
+      m.racimos.push({ c: c.clone(), tam: t, alto, nrm: nq, reg, rol: rolL, luz: (0.5 + 0.5 * prof) * (0.85 + 0.15 * clamp(out.y + 0.5, 0, 1)) * (tinte[0] + tinte[1] + tinte[2]) / 3 });
+    }
+  };
+  lamina(q, tam, giro ? rol : 0);
+  for (let k = 0; k < cruz; k++) {
+    // gira en torno a un eje de la propia tarjeta (el vertical si las hojas cuelgan), con algo de desorden
+    const eje = (k === 0) === (vertical > 0) ? V(0, 1, 0) : V(1, 0, 0);
+    lamina(q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(eje, Math.PI / 2 + (rnd() - 0.5) * 0.6)), tam * (0.8 + rnd() * 0.14), rnd() * TAU);
   }
 }
 function tronco(m, a, b, r0, r1, seg, reg, color, tamV = 3.5) {
@@ -771,7 +830,7 @@ function geometriaArbol(especie, R) {
       const a = eje(y), b = a.clone().add(V(Math.cos(az) * l * 0.5, l * 1.25, Math.sin(az) * l * 0.5));
       tronco(m, a, b, 0.07 * (1 - t) + 0.025, 0.012, 4, cort, 0xc4bcb0, 2);
     }
-    for (let k = 0; k < 170; k++) {
+    for (let k = 0; k < 160; k++) {
       const t = Math.pow(rnd(), 0.85), y = y0 + 0.5 + t * (H - y0 - 0.4), az = rnd() * TAU, rr = rc(t) * (0.3 + 0.7 * Math.sqrt(rnd())), e = eje(y);
       tarjeta(m, V(e.x + Math.cos(az) * rr, y, e.z + Math.sin(az) * rr), 1.45 + rnd() * 0.6, R.alamo, rnd, e, Rmax, { vertical: 0.45, flex: 0.3 + 0.9 * y / H, alto: 1.25 });
     }
@@ -938,10 +997,11 @@ function atlasLejanos(VEG, modelos) {
 // Material de los impostores: el cuadrilátero se arma en el sombreador, de frente a la cámara y vertical, y su normal
 // se curva hacia los bordes y hacia arriba para que el sol ilumine la copa como un volumen.
 function materialLejos(tex) {
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
+  // el tono va algo más bajo que el de la textura: el impostor no tiene las sombras propias que oscurecen la copa del árbol cercano
+  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xc6c6c6, roughness: 0.86, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 region;\nattribute vec4 cuadro;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 region;\nattribute vec4 cuadro;\nvarying float vTras;')
       .replace('#include <uv_vertex>', `
 #ifdef USE_INSTANCING
   mat4 mI = modelMatrix * instanceMatrix;
@@ -963,12 +1023,14 @@ function materialLejos(tex) {
 #include <uv_vertex>
 #ifdef USE_MAP
   vMapUv = uvB;
-#endif`)
+#endif
+  vTras = smoothstep(0.12, 0.34, uv.y);`)
       .replace('#include <normal_vertex>', '#include <normal_vertex>\n  vNormal = normalize((viewMatrix * vec4(normalB, 0.0)).xyz);')
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(mundoB, 1.0);\n  gl_Position = projectionMatrix * mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mundoB, 1.0);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTras;').replace('#include <lights_fragment_begin>', HOJAS_A_CONTRALUZ);
   };
-  mat.customProgramCacheKey = () => 'arbol-lejano';
+  mat.customProgramCacheKey = () => 'arbol-lejano-contraluz';
   return mat;
 }
 
@@ -976,7 +1038,7 @@ function materialLejos(tex) {
 // el tamaño de su cuadrilátero (ancho, alto, base y si admite espejo), así el bosque lejano completo es una llamada.
 function mallaLejana(capacidad, mat) {
   capacidad = Math.max(1, capacidad);
-  const L = arbolesCompartidos().lejos, geo = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.PlaneGeometry(1, 1);
   geo.translate(0, 0.5, 0);
   const region = new THREE.InstancedBufferAttribute(new Float32Array(capacidad * 4), 4), cuadro = new THREE.InstancedBufferAttribute(new Float32Array(capacidad * 4), 4);
   region.setUsage(THREE.DynamicDrawUsage); cuadro.setUsage(THREE.DynamicDrawUsage);
@@ -986,8 +1048,7 @@ function mallaLejana(capacidad, mat) {
   malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false; malla.name = 'arboles lejanos';
   return {
     malla,
-    poner(i, esp, m4, color) {
-      const d = L.especies[esp];
+    poner(i, d, m4, color) {
       malla.setMatrixAt(i, m4); malla.setColorAt(i, color);
       region.setXYZW(i, d.region[0], d.region[1], d.region[2], d.region[3]); cuadro.setXYZW(i, d.cuadro[0], d.cuadro[1], d.cuadro[2], d.cuadro[3]);
     },
@@ -996,6 +1057,234 @@ function mallaLejana(capacidad, mat) {
       if (malla.instanceColor) malla.instanceColor.needsUpdate = true;
     },
   };
+}
+
+// ------------------------------------------------------------------ árboles fotografiados
+// Los robles, álamos y pinos salen de árboles escaneados (Poly Haven, CC0; tools/arboles/). Lejos, cada árbol es un
+// cuadrilátero con la vista del modelo completo que corresponde al rumbo desde el que se mira, dibujada de antemano con
+// el sol y el cielo de la escena: ya trae su luz, sus sombras propias y la luz que pasa entre las hojas, así que no se
+// vuelve a iluminar. Por eso el árbol no gira: cada variante es un modelo con un giro fijo. Cerca se usa la malla del
+// mismo modelo, que se descarga recién cuando hace falta, y en el suelo va la sombra que ese árbol proyecta con ese sol.
+const BASE_VEG = new URL('../assets/vegetacion/', import.meta.url).href;
+const RADIO_FOTO = 30, RADIO_FOTO_VR = 22, MALLAS_FOTO = 10, MALLAS_FOTO_VR = 4;
+let fotoArboles = null;
+function cargarFotoArboles() {
+  if (fotoArboles) return fotoArboles;
+  if (!fotosActivas) return (fotoArboles = Promise.resolve(null));
+  fotoArboles = (async () => {
+    const imagen = (url) => new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => mal(new Error(url)); im.src = url; });
+    const [datos, im, imS] = await Promise.all([
+      fetch(BASE_VEG + 'arboles.json').then((r) => { if (!r.ok) throw new Error('arboles.json'); return r.json(); }),
+      imagen(BASE_VEG + (LIGERO ? 'arboles.ligero.webp' : 'arboles.webp')), imagen(BASE_VEG + 'arboles_sombra.webp'),
+    ]);
+    const W = im.naturalWidth, H = im.naturalHeight, cv = lienzo(W, H), g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, W, H).data, k = W / datos.atlas[0], zonas = [];
+    cv.width = cv.height = 1;
+    for (const lista of Object.values(datos.variantes)) for (const v of lista) {
+      for (let i = 0; i < datos.vistas; i++) zonas.push([Math.round((v.celda[0] + i * v.celda[2]) * k), Math.round(v.celda[1] * k), Math.round(v.celda[2] * k), Math.round(v.celda[3] * k)]);
+      v.dato = { region: v.region, cuadro: [v.cuadro[0], v.cuadro[1], v.cuadro[2], 0] };
+    }
+    rellenarTransparentes(d, W, zonas);
+    const filas = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) filas.set(d.subarray((H - 1 - j) * W * 4, (H - j) * W * 4), j * W * 4);
+    const tex = new THREE.DataTexture(filas, W, H, THREE.RGBAFormat);
+    tex.mipmaps = mipmapsCobertura(filas, W, H, zonas.map(([x, y, w, h]) => [x, H - y - h, w, h]));
+    tex.generateMipmaps = false; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    const texS = new THREE.Texture(imS); texS.colorSpace = THREE.NoColorSpace; texS.needsUpdate = true;
+    return { datos, tex, texS };
+  })().catch((e) => { console.warn('Árboles fotografiados no disponibles:', e.message || e); return null; });
+  return fotoArboles;
+}
+
+// La vista se elige con el rumbo desde el que se mira, en ejes del mundo (la luz horneada es la de ese rumbo)
+function materialHorneado(tex, vistas) {
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 region;\nattribute vec4 cuadro;')
+      .replace('#include <uv_vertex>', `
+#ifdef USE_INSTANCING
+  mat4 mI = modelMatrix * instanceMatrix;
+#else
+  mat4 mI = modelMatrix;
+#endif
+  vec3 centroB = mI[3].xyz;
+  float sxB = 0.5 * (length(mI[0].xyz) + length(mI[2].xyz)), syB = length(mI[1].xyz);
+  vec2 dcB = cameraPosition.xz - centroB.xz;
+  vec2 tcB = dcB / max(1e-4, length(dcB));
+  vec3 derB = vec3(tcB.y, 0.0, -tcB.x);
+  float kB = mod(floor(atan(tcB.x, tcB.y) * ${vistas}.0 / 6.2831853 + 0.5), ${vistas}.0);
+  vec2 uvB = vec2(region.x + (kB + uv.x) * region.z, region.y + uv.y * region.w);
+  vec3 mundoB = centroB + derB * position.x * cuadro.x * sxB + vec3(0.0, (cuadro.z + position.y * cuadro.y) * syB, 0.0);
+#include <uv_vertex>
+#ifdef USE_MAP
+  vMapUv = uvB;
+#endif`)
+      .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(mundoB, 1.0);\n  gl_Position = projectionMatrix * mvPosition;');
+  };
+  mat.customProgramCacheKey = () => 'arbol-horneado-' + vistas;
+  return mat;
+}
+
+// Sombra de cada árbol: la imagen trae cuánta luz quita, y cada instancia elige su recuadro
+function materialSombraArbol(texS) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: texS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 celda;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_ALPHAMAP\n  vAlphaMapUv = celda.xy + uv * celda.zw;\n#endif');
+  };
+  mat.customProgramCacheKey = () => 'sombra-arbol';
+  return mat;
+}
+
+// Sombra propia de la copa en la malla cercana: lo que queda del lado contrario al sol y lo de adentro recibe menos luz,
+// como en la vista horneada (la malla no proyecta sombra sobre sí misma). vCopa es el lugar del punto respecto del centro
+// de la copa, en radios de copa. uBrillo apaga el reflejo del cielo en las hojas, que dentro de una copa casi no lo ven.
+const COPA_EN_SOMBRA = `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{
+  float solC = smoothstep(-0.85, 0.45, dot(vCopa, directionalLights[0].direction));
+  float dentroC = mix(0.5, 1.0, clamp(length(vCopa), 0.0, 1.0)) * mix(0.62, 1.0, solC);
+  reflectedLight.directDiffuse *= solC; reflectedLight.directSpecular *= solC * uBrillo;
+  reflectedLight.indirectDiffuse *= dentroC; reflectedLight.indirectSpecular *= dentroC * uBrillo;
+}
+#endif`;
+
+// tinte: [r, g, b] que iguala el color de la malla, iluminada por la escena, con el de su vista horneada (`cerca.tinte` en
+// tools/arboles/arboles.json); a la madera solo le llega su luminosidad. base: la matriz de la pieza dentro del modelo;
+// alto: la altura del árbol en metros.
+function materialArbolCercano(m, tinte, base, alto) {
+  m.metalness = 0;
+  const hoja = m.alphaTest > 0 || m.transparent, gris = 0.2126 * tinte[0] + 0.7152 * tinte[1] + 0.0722 * tinte[2];
+  m.color.setRGB(hoja ? tinte[0] : gris, hoja ? tinte[1] : gris, hoja ? tinte[2] : gris);
+  if (hoja) { m.transparent = false; m.alphaTest = 0.4; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.roughness = 0.78; }
+  const inv = base.clone().invert();
+  const uCentro = { value: V(0, 0.62 * alto, 0).applyMatrix4(inv) }, uArriba = { value: V(0, 1, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(inv)) }, uRadio = { value: 0.5 * alto }, uBrillo = { value: hoja ? 0.35 : 1 };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uCentro, uArriba, uRadio, uBrillo });
+    const comun = '#include <common>\nvarying vec3 vCopa;' + (hoja ? '\nvarying float vTras;' : '');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', comun + '\nuniform vec3 uCentro;\nuniform vec3 uArriba;\nuniform float uRadio;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  {
+    vec4 centroC = modelViewMatrix * instanceMatrix * vec4(uCentro, 1.0);
+    vCopa = (mvPosition.xyz - centroC.xyz) / (length((modelViewMatrix * instanceMatrix * vec4(uArriba, 0.0)).xyz) * uRadio);
+  }${hoja ? '\n  vTras = 1.0;' : ''}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', comun + '\nuniform float uBrillo;').replace('#include <lights_fragment_end>', COPA_EN_SOMBRA);
+    if (hoja) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', HOJAS_A_CONTRALUZ);
+  };
+  m.customProgramCacheKey = () => (hoja ? 'arbol-cercano-hojas' : 'arbol-cercano-madera');
+  return m;
+}
+
+const mallasCercanas = new Map();
+function mallaCercana(nombre, tinte = [1, 1, 1], alto = 12) {
+  let M = mallasCercanas.get(nombre);
+  if (!M) {
+    M = { piezas: null, promesa: null };
+    M.promesa = new GLTFLoader().loadAsync(`${BASE_VEG}arbol_${nombre}${LIGERO ? '.ligero' : ''}.glb`).then((g) => {
+      g.scene.updateMatrixWorld(true);
+      const piezas = [];
+      // la malla viene con los vértices cuantizados: su matriz se aplica a cada instancia, no a la geometría
+      g.scene.traverse((o) => { if (o.isMesh) { const base = o.matrixWorld.clone(); piezas.push({ geo: o.geometry, base, mat: materialArbolCercano(o.material.clone(), tinte, base, alto) }); } });
+      M.piezas = piezas;
+    }).catch((e) => { console.warn('Árbol cercano no disponible:', nombre, e.message || e); });
+    mallasCercanas.set(nombre, M);
+  }
+  return M;
+}
+
+// arboles: [{ esp, m4, color }] en coordenadas del padre (m4: la matriz del árbol dibujado; de ella se toman el lugar y
+// la escala). altura(x, z): la del suelo, para apoyar las sombras en la pendiente. lugares: [[x, z]] donde se para la
+// gente; en las gafas, los modelos sin malla liviana (pesado) solo se plantan a más de 70 m de esos lugares, y sin lugares
+// no se plantan. Mientras listo sea falso, quien llama sigue mostrando sus árboles dibujados; alListo avisa para que
+// rehaga su reparto.
+function arbolesFotografiados(padre, arboles, { altura = null, alListo = null, lugares = null } = {}) {
+  const obj = { listo: false, lod: () => {} };
+  cargarFotoArboles().then((F) => {
+    if (!F) return;
+    padre.updateWorldMatrix(true, false);
+    const giroPadre = new THREE.Euler().setFromQuaternion(padre.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+    const p = V(), q = new THREE.Quaternion(), s = V(), qId = new THREE.Quaternion(), m4 = new THREE.Matrix4();
+    const items = [];
+    arboles.forEach((a, i) => {
+      let vs = F.datos.variantes[a.esp];
+      if (!vs) return;
+      a.m4.decompose(p, q, s);
+      if (LIGERO && (!lugares || lugares.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 70))) { const livianos = vs.filter((v) => !v.pesado); if (livianos.length) vs = livianos; }
+      const v = vs[Math.min(vs.length - 1, Math.floor(hash(i, 91) * vs.length))], base = V(p.x, p.y + 0.06, p.z);
+      items.push({ v, x: p.x, y: base.y, z: p.z, k: 0.5 * (s.x + s.z), color: a.color,
+        lejos: new THREE.Matrix4().compose(base, qId, s),
+        cerca: new THREE.Matrix4().compose(base, new THREE.Quaternion().setFromAxisAngle(EJE_Y, v.giro - giroPadre), s) });
+    });
+    if (!items.length) return;
+    const lejos = mallaLejana(items.length, materialHorneado(F.tex, F.datos.vistas));
+    lejos.malla.name = 'arboles fotografiados'; padre.add(lejos.malla);
+    // sombras: fijas, alineadas con el mundo (el sol no gira con el padre) y apoyadas en la pendiente
+    const geoS = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), celda = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 4), 4);
+    geoS.setAttribute('celda', celda);
+    const sombras = new THREE.InstancedMesh(geoS, materialSombraArbol(F.texS), items.length);
+    const c = Math.cos(giroPadre), sn = Math.sin(giroPadre), qGiro = new THREE.Quaternion().setFromAxisAngle(EJE_Y, -giroPadre);
+    items.forEach((it, i) => {
+      const sm = it.v.sombra, dx = sm.dx * it.k, dz = sm.dz * it.k, x = it.x + dx * c - dz * sn, z = it.z + dx * sn + dz * c;
+      let y = it.y;
+      q.identity();
+      if (altura) {
+        y = altura(x, z);
+        q.setFromUnitVectors(EJE_Y, V((altura(x - 2, z) - altura(x + 2, z)) / 4, 1, (altura(x, z - 2) - altura(x, z + 2)) / 4).normalize());
+      }
+      m4.compose(V(x, y + 0.05, z), q.multiply(qGiro), V(sm.lado * it.k, 1, sm.lado * it.k)); sombras.setMatrixAt(i, m4);
+      celda.setXYZW(i, sm.region[0], sm.region[1], sm.region[2], sm.region[3]);
+    });
+    sombras.frustumCulled = false; sombras.renderOrder = -2; sombras.name = 'sombras de arboles'; padre.add(sombras);
+    const cercanos = new Map();   // modelo → { ids, mallas, capacidad, pedido }
+    let ultimaCam = null, ultimaVR = false;
+    obj.lod = (cam, vr) => {
+      ultimaCam = cam.clone(); ultimaVR = vr;
+      const r = vr ? RADIO_FOTO_VR : RADIO_FOTO, tope = vr ? MALLAS_FOTO_VR : MALLAS_FOTO;
+      let b = 0;
+      for (const g of cercanos.values()) g.ids.length = 0;
+      // con malla quedan solo los más próximos: en un bosque cerrado el resto sigue con su vista horneada
+      const proximos = [];
+      items.forEach((it, i) => { const d = Math.hypot(it.x - cam.x, it.z - cam.z); if (d <= r) proximos.push([d, i]); });
+      proximos.sort((u, w) => u[0] - w[0]);
+      const conMalla = new Set(proximos.slice(0, tope).map((u) => u[1]));
+      items.forEach((it, i) => {
+        if (!conMalla.has(i)) { lejos.poner(b++, it.v.dato, it.lejos, it.color); return; }
+        let g = cercanos.get(it.v.modelo);
+        if (!g) cercanos.set(it.v.modelo, g = { ids: [], mallas: null, capacidad: 0, pedido: false });
+        const M = mallaCercana(it.v.modelo, it.v.tinte, it.v.alto);
+        if (M.piezas) { g.ids.push(i); return; }
+        // mientras llega la malla, el árbol sigue con su vista horneada
+        if (!g.pedido) { g.pedido = true; M.promesa.then(() => { if (M.piezas && ultimaCam) obj.lod(ultimaCam, ultimaVR); }); }
+        lejos.poner(b++, it.v.dato, it.lejos, it.color);
+      });
+      lejos.cerrar(b);
+      for (const [nombre, g] of cercanos) {
+        const M = mallasCercanas.get(nombre);
+        if (!M || !M.piezas) continue;
+        if (!g.mallas || g.capacidad < g.ids.length) {
+          if (g.mallas) for (const m of g.mallas) { padre.remove(m); m.dispose(); }
+          g.capacidad = Math.max(4, g.ids.length * 2);
+          g.mallas = M.piezas.map((pz) => {
+            const m = new THREE.InstancedMesh(pz.geo, pz.mat, g.capacidad);
+            m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.userData.base = pz.base; m.name = 'arbol ' + nombre; padre.add(m);
+            return m;
+          });
+        }
+        for (const m of g.mallas) {
+          g.ids.forEach((id, k) => { m4.multiplyMatrices(items[id].cerca, m.userData.base); m.setMatrixAt(k, m4); m.setColorAt(k, items[id].color); });
+          m.count = g.ids.length; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        }
+      }
+    };
+    obj.listo = true; obj.cuenta = items.length; obj.arboles = items;
+    alListo?.();
+  });
+  return obj;
 }
 
 // Atlas de vegetación, modelos cercanos y vistas lejanas: se preparan una sola vez y los comparten la obra y las
@@ -1027,8 +1316,8 @@ export function crearEntorno(ctx) {
   }), { clave: 'obj' });
   const matVeg = parcheAtlas(new THREE.MeshStandardMaterial({
     map: VEG.tex, normalMap: VEG.texN, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.84, metalness: 0, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true,
-  }), { viento: true, sinVolteo: true, clave: 'veg' });
-  const matLejos = materialLejos(arbolesCompartidos().lejos.tex);
+  }), { viento: true, sinVolteo: true, contraluz: true, clave: 'veg' });
+  const matLejos = materialLejos(arbolesCompartidos().lejos.tex), datosLejos = arbolesCompartidos().lejos.especies;
   const matCalco = parcheAtlas(new THREE.MeshStandardMaterial({
     map: CAL.tex, normalMap: CAL.normal, normalScale: new THREE.Vector2(1, 1), transparent: true, depthWrite: false, vertexColors: true, roughness: 0.95, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
@@ -1190,6 +1479,7 @@ export function crearEntorno(ctx) {
   // los árboles lejanos de todas las especies van en una sola malla (el arbusto siempre usa su modelo)
   const lejanos = mallaLejana(listas.roble.length + listas.alamo.length + listas.pino.length, matLejos);
   raiz.add(lejanos.malla);
+  let sombrasCopas = null;
   {
     const crear = (esp) => {
       const cerca = arbolesCompartidos().modelos[esp], n = listas[esp].length;
@@ -1216,32 +1506,56 @@ export function crearEntorno(ctx) {
       m4.compose(V(p.x + 0.6, h + 0.04, p.z + 0.4), q, V(r, 1, r)); sombras.setMatrixAt(i++, m4);
     }
     sombras.frustumCulled = false; sombras.renderOrder = -2; raiz.add(sombras);
+    sombrasCopas = sombras;
   }
   let lodPos = V(1e9, 0, 0), lodVR = null;
+  // robles, álamos y pinos fotografiados: cuando llegan, reemplazan a los dibujados y a sus sombras redondas
+  const ARBOLES_FOTO = ['roble', 'alamo', 'pino'];
+  const foto = arbolesFotografiados(raiz, ARBOLES_FOTO.flatMap((esp) => especies[esp].mats.map((m4, i) => ({ esp, m4, color: especies[esp].cols[i] }))), {
+    altura: sueloH, lugares: LAYOUT.map((l) => l.pos),
+    alListo() {
+      const nada = new THREE.Matrix4().makeScale(0, 0, 0), n = ARBOLES_FOTO.reduce((s, esp) => s + listas[esp].length, 0);
+      for (let i = 0; i < n; i++) sombrasCopas.setMatrixAt(i, nada);
+      sombrasCopas.instanceMatrix.needsUpdate = true;
+      lodPos = V(1e9, 0, 0);
+    },
+  });
   function actualizarLOD(cam, vr) {
     const radio = vr ? 75 : 140;
     let b = 0;
     for (const [esp, e] of Object.entries(especies)) {
+      if (foto.listo && e.lejos) { e.cerca.count = 0; e.cerca.visible = false; continue; }
       let a = 0;
       for (let i = 0; i < e.mats.length; i++) {
-        if (e.lejos && Math.hypot(e.pos[i][0] - cam.x, e.pos[i][1] - cam.z) > radio) lejanos.poner(b++, esp, e.mats[i], e.cols[i]);
+        if (e.lejos && Math.hypot(e.pos[i][0] - cam.x, e.pos[i][1] - cam.z) > radio) lejanos.poner(b++, datosLejos[esp], e.mats[i], e.cols[i]);
         else { e.cerca.setMatrixAt(a, e.mats[i]); e.cerca.setColorAt(a++, e.cols[i]); }
       }
       e.cerca.count = a; e.cerca.visible = a > 0; e.cerca.instanceMatrix.needsUpdate = true; if (e.cerca.instanceColor) e.cerca.instanceColor.needsUpdate = true;
     }
     lejanos.cerrar(b);
+    if (foto.listo) foto.lod(cam, vr);
+    ocultarLejanos(cam, vr ? 45 : 260);   // objetos escaneados de la obra y de las estaciones
     lodPos = cam.clone(); lodVR = vr;
   }
 
   // ---------------------------------------------------------------- objetos de la obra (un grupo = una llamada)
   const grupos = [];
+  let acopio = null;   // sacos de cemento y carretillas escaneados del grupo que se está armando (los anotan `sacos` y `carretilla`)
   function grupoObjetos(nombre, x, z, ry, construir) {
     const m = new Malla(), k = piezas(m);
+    acopio = { pila: [], sueltos: [], carretillas: [] };
     construir(k);
     const malla = new THREE.Mesh(m.geometria(), matObj);
     malla.name = nombre; malla.position.set(x, sueloH(x, z), z); malla.rotation.y = ry;
     malla.castShadow = true; malla.receiveShadow = true;
     raiz.add(malla); grupos.push(malla);
+    if (acopio.pila.length || acopio.sueltos.length || acopio.carretillas.length) {
+      const U = new THREE.Group(); U.name = `${nombre}-sacos`; U.position.copy(malla.position); U.rotation.y = ry; raiz.add(U);
+      if (acopio.pila.length) ponerObjeto('cement_bag_pila', acopio.pila, { padre: U });
+      if (acopio.sueltos.length) ponerObjeto('cement_bag', acopio.sueltos, { padre: U });
+      if (acopio.carretillas.length) ponerObjeto('carretilla', acopio.carretillas, { padre: U });
+    }
+    acopio = null;
     return malla;
   }
 
@@ -1292,13 +1606,10 @@ export function crearEntorno(ctx) {
     for (const xx of [-0.35, 0.35]) p.caja(0.018, alto + 0.01, 1.0, RO.plastico, 0x1d4f9a, escalon ? xx * 0.9 - 0.25 + (xx > 0 ? -0.1 : 0) : xx, 0.122 + alto / 2, 0);
     return p;
   }
-  function sacos(k, x, z, ry = 0, capas = 8, color = 0xb5ad9e) {
+  // pallet con sacos de cemento escaneados, trabados por capas
+  function sacos(k, x, z, ry = 0, capas = 8) {
     const p = pallet(k, x, z, ry, 0xa88c66);
-    for (let c = 0; c < capas; c++) for (let i = 0; i < 5; i++) {
-      const rot = c % 2 === 0, xx = rot ? -0.32 + (i % 2) * 0.64 : -0.42 + (i % 3) * 0.42, zz = rot ? -0.32 + Math.floor(i / 2) * 0.32 : (i < 3 ? -0.24 : 0.24);
-      if (!rot && i === 4) continue;
-      p.caja(rot ? 0.6 : 0.4, 0.12, rot ? 0.3 : 0.46, RO.papel, new THREE.Color(color).multiplyScalar(0.9 + hash(c * 5 + i, 4) * 0.18), xx + (hash(c * 7 + i, 1) - 0.5) * 0.04, 0.17 + c * 0.122, zz + (hash(c * 3 + i, 2) - 0.5) * 0.04, { ry: (hash(c + i * 9, 5) - 0.5) * 0.06, tam: 0.5 });
-    }
+    acopio.pila.push(...pilaDeSacos(x, z, ry, capas, 0.122, { encima: capas % 2 }));
     return p;
   }
   function cono(k, x, z, s = 1) {
@@ -1307,21 +1618,8 @@ export function crearEntorno(ctx) {
     p.cil(0.16 * s, 0.025 * s, 0.68 * s, 12, RO.plastico, 0xe8541c, 0, 0.035 + 0.34 * s, 0);
     for (const [y0, y1] of [[0.28, 0.38], [0.48, 0.55]]) p.cil(0.16 * s * (1 - y0 / 0.7) + 0.025 * s * (y0 / 0.7) + 0.003, 0.16 * s * (1 - y1 / 0.7) + 0.025 * s * (y1 / 0.7) + 0.003, (y1 - y0) * s, 12, RO.plastico, 0xf2f2f2, 0, 0.035 + ((y0 + y1) / 2) * s, 0, { abierto: true });
   }
-  function carretilla(k, x, z, ry = 0, color = 0x3f7a4a) {
-    const p = k.hijo(x, 0, z, ry);
-    p.cil(0.2, 0.2, 0.07, 14, RO.goma, 0x1e1e1e, 0.75, 0.2, 0, { rz: Math.PI / 2 });
-    p.cil(0.09, 0.09, 0.08, 10, RO.metal, 0xb03a2a, 0.75, 0.2, 0, { rz: Math.PI / 2 });
-    const t = p.hijo(0.2, 0.52, 0, 0, 0, -0.06);
-    t.caja(0.8, 0.04, 0.5, RO.metal, color, 0, -0.17, 0, { sucio: [-0.02, 0.02, 0.2] });
-    t.caja(0.95, 0.3, 0.035, RO.metal, color, 0.02, 0, 0.3, { rx: -0.35 }); t.caja(0.95, 0.3, 0.035, RO.metal, color, 0.02, 0, -0.3, { rx: 0.35 });
-    t.caja(0.035, 0.3, 0.62, RO.metal, color, 0.52, 0, 0, { rz: 0.5 }); t.caja(0.035, 0.3, 0.62, RO.metal, color, -0.44, 0, 0, { rz: -0.35 });
-    t.caja(0.7, 0.025, 0.42, RO.hormigon, 0x8e8a84, 0, -0.08, 0);
-    for (const s of [-1, 1]) {
-      p.tubo(V(0.75, 0.2, s * 0.05), V(-0.85, 0.62, s * 0.27), 0.017, 0.017, 6, RO.metal, 0x2c2c2c);
-      p.tubo(V(-0.2, 0.42, s * 0.22), V(-0.3, 0.0, s * 0.25), 0.014, 0.014, 5, RO.metal, 0x2c2c2c);
-      p.cil(0.022, 0.022, 0.16, 6, RO.goma, 0x202020, -0.92, 0.64, s * 0.28, { rz: Math.PI / 2 + 0.25 });
-    }
-  }
+  // carretilla escaneada, con la rueda hacia +x del marco pedido
+  function carretilla(k, x, z, ry = 0) { acopio.carretillas.push([x, 0, z, ry]); }
   function pala(k, x, y, z, ry, rx) {
     const p = k.hijo(x, y, z, ry, rx);
     p.cil(0.017, 0.017, 1.1, 6, RO.madera, 0xd8b68a, 0, 0.6, 0, { giro: true });
@@ -1332,6 +1630,17 @@ export function crearEntorno(ctx) {
   // faena: contenedores apilados, comedor, escalera, baños químicos, estanque, mesa y basureros ----------
   {
     const fx = 64, fz = 56, fry = Math.atan2(-0.5, -0.866);
+    // objetos escaneados (objetos.js), en el marco de la faena: mesa con bancas y sillas frente al comedor, tambores
+    // entre la bodega y el comedor, cajones junto a la puerta de la bodega y neumáticos apilados tras los basureros
+    {
+      const U = new THREE.Group(); U.name = 'faena-objetos'; U.position.set(fx, sueloH(fx, fz), fz); U.rotation.y = fry; raiz.add(U);
+      ponerObjeto('wooden_picnic_table', [[-7.4, 0, 4.95, Math.PI / 2 + 0.08]], { padre: U });
+      ponerObjeto('plastic_monobloc_chair_01', [[-5.0, 0, 4.3, -1.9], [-4.7, 0, 5.6, -1.2]], { padre: U });
+      ponerObjeto('barrel_01', [[-3.82, 0, -0.75, 0.4], [-3.86, 0, -0.1, 2.1]], { padre: U });
+      ponerObjeto('barrel_03', [[-3.8, 0, 0.62, 1.2]], { padre: U });
+      ponerObjeto('wooden_crate_02', [[-0.15, 0, 1.62, 0.05], [-0.1, 0.464, 1.6, -0.12]], { padre: U });
+      ponerObjeto('old_tyre', [[-11.6, 0, 2.3, 0.3, 1, true], [-11.58, 0.165, 2.32, 1.4, 1, true], [-11.62, 0.33, 2.28, 2.2, 1, true], [-10.95, 0, 3.15, 0.5, 1, true]], { padre: U });
+    }
     grupoObjetos('faena', fx, fz, fry, (k) => {
       for (const [x, z] of [[-2.8, -1], [2.8, -1], [-2.8, 1], [2.8, 1], [0, -1], [0, 1]]) k.caja(0.42, 0.26, 0.42, RO.hormigon, 0xaaa59c, x, 0.13, z, { sucio: [-0.13, 0.05, 0.3] });
       for (const z of [-0.6, 0.6]) k.caja(6.1, 0.1, 0.15, RO.madera, 0x7d6a55, 0, 0.21, z);
@@ -1373,14 +1682,6 @@ export function crearEntorno(ctx) {
       const Cm = k.hijo(-7.6, 0.22, 0.6);
       for (const [x, z] of [[-2.8, -1], [2.8, -1], [-2.8, 1], [2.8, 1]]) k.caja(0.4, 0.22, 0.4, RO.hormigon, 0xaaa59c, -7.6 + x, 0.11, 0.6 + z, { sucio: [-0.11, 0.05, 0.3] });
       contenedor(Cm, { color: 0xd9d4c4, ventanas: [{ x: -1.6 }, { x: 0.2 }], puertas: [{ x: 1.8, peldano: true, bajo: 0.22 }], rotulo: RO.rotComedor, rotuloX: -0.7 });
-      // mesa con bancas frente al comedor
-      const M = k.hijo(-7.4, 0, 4.4, 0.08);
-      M.caja(2.0, 0.05, 0.8, RO.madera, 0xb08a60, 0, 0.75, 0);
-      for (const z of [-0.62, 0.62]) M.caja(2.0, 0.04, 0.26, RO.madera, 0xa07c55, 0, 0.45, z);
-      for (const x of [-0.75, 0.75]) for (const s of [-1, 1]) {
-        M.caja(0.07, 0.85, 0.07, RO.madera, 0x8f6e4c, x, 0.4, s * 0.32, { rx: s * 0.55 });
-        M.caja(0.06, 0.06, 1.5, RO.madera, 0x8f6e4c, x, 0.42, 0);
-      }
       // basureros de reciclaje
       [[0x2c6fb0, -10.6], [0x3f8a45, -10.0], [0xe0b21a, -9.4]].forEach(([c, x]) => { k.cil(0.27, 0.3, 0.9, 14, RO.plastico, c, x, 0.45, 2.2, { sucio: [-0.45, -0.2, 0.25] }); k.cil(0.31, 0.31, 0.06, 14, RO.plastico, new THREE.Color(c).multiplyScalar(0.8), x, 0.93, 2.2); });
       // tablero eléctrico de faena en un poste de madera, con tierra de protección y cable aéreo a la oficina
@@ -1430,7 +1731,7 @@ export function crearEntorno(ctx) {
   // acopio sur: ladrillos, cemento, tubos de PVC y de hormigón, vigas, fierro, moldajes, batea y lona con neumáticos
   grupoObjetos('acopio sur', -12, -68, 0, (k) => {
     for (const [x, z, alto, esc] of [[-10.6, -1.6, 0.9, false], [-9.2, -1.6, 0.9, false], [-7.8, -1.6, 0.6, true], [-10.6, 0, 0.9, false], [-9.2, 0, 0.45, false]]) ladrillos(k, x, z, (hash(x * 10, z) - 0.5) * 0.08, alto, esc);
-    sacos(k, -5.8, -1.5, 0.05, 8); sacos(k, -5.8, 0.1, -0.03, 5, 0x9e9a90);
+    sacos(k, -5.8, -1.5, 0.05, 7); sacos(k, -5.8, 0.1, -0.03, 4);
     // tubos de PVC sobre durmientes
     for (const x of [-2.6, 0.2, 3.0]) k.caja(0.12, 0.1, 1.2, RO.madera, 0x7d6a55, x, 0.05, -1.0);
     const filas = [5, 4, 3];
@@ -1508,11 +1809,10 @@ export function crearEntorno(ctx) {
     grupoObjetos('acopio plaza', ax, az, ary, (k) => {
       ladrillos(k, -1.7, -1.3, 0.06, 0.9, true);
       sacos(k, 0.4, -1.4, -0.08, 6);
-      k.caja(0.62, 0.13, 0.42, RO.papel, 0xb5ad9e, 1.25, 0.065, -0.4, { ry: 0.5, tam: 0.5 });
-      k.caja(0.62, 0.11, 0.42, RO.papel, 0xaaa294, 0.95, 0.055, 0.15, { ry: -0.3, rz: 0.04, tam: 0.5 });
+      acopio.sueltos.push([1.25, 0, -0.4, 0.5 + Math.PI / 2, 0.86], [0.95, 0, 0.15, -0.3 + Math.PI / 2, 0.86]);   // sacos sueltos en el suelo
       for (const x of [-1.9, 0.6]) k.caja(0.39, 0.19, 0.19, RO.hormigon, 0xa39e95, x, 0.095, 1.0, { ry: Math.PI / 2 });
       for (let i = 0; i < 8; i++) k.caja(3.2, 0.045, 0.095, RO.madera, new THREE.Color(0xc8a77a).multiplyScalar(0.9 + hash(i, 21) * 0.18), -0.65 + (hash(i, 22) - 0.5) * 0.08, 0.21 + Math.floor(i / 4) * 0.046, 0.86 + (i % 4) * 0.1, { ry: (hash(i, 23) - 0.5) * 0.03 });
-      carretilla(k, 2.2, 0.3, 2.3, 0x9a3b2a);
+      carretilla(k, 2.2, 0.3, 2.3);
       pala(k, 2.62, 0.62, 0.95, 0.4, 0.95);
       for (const [x, z] of [[-2.9, 2.2], [3.1, 2.0], [0.4, 2.4]]) cono(k, x, z);
       const bar = k.hijo(2.9, 0, -1.6, 0.9);
@@ -1528,6 +1828,20 @@ export function crearEntorno(ctx) {
     for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if (!(c === 3 && i === 2)) p.caja(0.39, 0.19, 0.19 * 2.4, RO.hormigon, new THREE.Color(0xa7a297).multiplyScalar(0.94 + hash(c * 9 + i * 3 + j, 31) * 0.1), -0.4 + i * 0.4, 0.122 + 0.095 + c * 0.19, -0.24 + j * 0.48, { ry: c % 2 ? 0 : 0 });
     cono(k, 1.2, 0.8);
   });
+
+  // objetos escaneados (assets/objetos) junto a los acopios, en sus mismas coordenadas: carro de carga, caja de
+  // herramientas y combo en la plaza; generador con su bidón, cajas plásticas, cajón y tambor en el acopio sur
+  for (const [x, z, ry, cosas] of [
+    [-17.4, -2.2, Math.atan2(0.991, 0.13), { hand_truck: [[-3.5, 0, -0.3, 1.2]], metal_toolbox: [[-0.6, 0, 0.1, 0.5]], sledgehammer_01: [[-1.6, 0, 0.3, 2.2, 1, true]] }],
+    [-12, -68, 0, {
+      portable_generator: [[6.0, 0, 2.2, 0.4]], metal_jerrycan_green: [[6.95, 0, 2.7, 1.3]], plastic_crate_02: [[7.6, 0, 4.6, 0.2], [7.62, 0.254, 4.58, 0.35]],
+      wooden_crate_02: [[-10.4, 0, 4.7, 0.1]], barrel_01: [[-9.1, 0, 5.3, 0.8]],
+    }],
+    [20.4, 0.9, 0.35, { sledgehammer_01: [[-0.95, 0, 0.8, 0.6, 1, true]], trashbag: [[1.5, 0, -0.7, 0.3]] }],
+  ]) {
+    const U = new THREE.Group(); U.name = 'acopio-objetos'; U.position.set(x, sueloH(x, z), z); U.rotation.y = ry; raiz.add(U);
+    for (const [nombre, lugares] of Object.entries(cosas)) ponerObjeto(nombre, lugares, { padre: U });
+  }
 
   // letrero de obra en la plaza
   {
@@ -1964,7 +2278,7 @@ export function crearEntorno(ctx) {
     if (tLOD > 0.5 && (camPos.distanceTo(lodPos) > 6 || vr !== lodVR)) { tLOD = 0; actualizarLOD(camPos, vr); }
     moverCaminantes(Math.min(dt, 0.1), vr);
   }
-  return { actualizar, raiz, caminantes, especies, grupos, zonas };
+  return { actualizar, raiz, caminantes, especies, grupos, zonas, arbolesFoto: foto };
 }
 
 // ------------------------------------------------------------------ bosque reutilizable
@@ -1974,11 +2288,12 @@ function atlasVegetacionCompartido() { vegCompartida ||= atlasVegetacion(); retu
 
 // Árboles de la obra (roble, álamo, pino, arbusto) en puntos dados, en coordenadas del padre: [{ x, y, z, esp, s }].
 // Cerca de la cámara se usa el modelo con ramas y racimos de hojas y lejos su impostor pintado. Llamar actualizar(dt, cámara, vr).
-export function crearBosque(padre, puntos, { radio = 140, radioVR = 75, semilla = 5 } = {}) {
+// altura(x, z): la del terreno en coordenadas del padre; con ella las sombras de los árboles escaneados siguen la pendiente.
+export function crearBosque(padre, puntos, { radio = 140, radioVR = 75, semilla = 5, altura = null } = {}) {
   const A = arbolesCompartidos(), VEG = A.VEG, matLejos = materialLejos(A.lejos.tex);
   const mat = parcheAtlas(new THREE.MeshStandardMaterial({
     map: VEG.tex, normalMap: VEG.texN, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.84, metalness: 0, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true,
-  }), { viento: true, sinVolteo: true, clave: 'veg' });
+  }), { viento: true, sinVolteo: true, contraluz: true, clave: 'veg' });
   const rnd = mulberry32(semilla), grupo = new THREE.Group(), especies = [];
   grupo.name = 'bosque'; padre.add(grupo);
   const lejanos = mallaLejana(puntos.filter((p) => p.esp !== 'arbusto').length, matLejos);
@@ -1994,19 +2309,22 @@ export function crearBosque(padre, puntos, { radio = 140, radioVR = 75, semilla 
   }
   let tiempo = 0, ultima = null, ultimaVR = null;
   const local = V();
+  const foto = arbolesFotografiados(grupo, especies.filter((e) => e.lejos).flatMap((e) => e.mats.map((m4, i) => ({ esp: e.esp, m4, color: e.cols[i] }))), { altura, alListo() { ultima = null; } });
   // la distancia se mide en unidades del bosque: en una maqueta a escala los árboles se ven como árboles lejanos
   function lod(c, vr) {
     const r = vr ? radioVR : radio;
     let b = 0;
     for (const e of especies) {
+      if (foto.listo && e.lejos) { e.cerca.count = 0; e.cerca.visible = false; continue; }
       let a = 0;
       for (let i = 0; i < e.mats.length; i++) {
-        if (e.lejos && Math.hypot(e.pos[i][0] - c.x, e.pos[i][1] - c.z) > r) lejanos.poner(b++, e.esp, e.mats[i], e.cols[i]);
+        if (e.lejos && Math.hypot(e.pos[i][0] - c.x, e.pos[i][1] - c.z) > r) lejanos.poner(b++, A.lejos.especies[e.esp], e.mats[i], e.cols[i]);
         else { e.cerca.setMatrixAt(a, e.mats[i]); e.cerca.setColorAt(a++, e.cols[i]); }
       }
       e.cerca.count = a; e.cerca.visible = a > 0; e.cerca.instanceMatrix.needsUpdate = true; if (e.cerca.instanceColor) e.cerca.instanceColor.needsUpdate = true;
     }
     lejanos.cerrar(b);
+    if (foto.listo) foto.lod(c, vr);
   }
   return {
     grupo,

@@ -77,13 +77,17 @@ export default {
         pos.setY(i, h);
         const inR = z <= 0 && z >= -100, d = z > 0 ? z : z < -100 ? -100 - z : 0;
         const nz = fbm2(x * 1.7 + 40, z * 1.7) * 0.5 + 0.5, dry = sstep(0.55, 0.85, fbm2(x * 0.6 + 200, z * 0.6) * 0.5 + 0.5);
-        let r = 0.17 + 0.1 * nz + dry * 0.1, gg = 0.28 + 0.14 * nz + dry * 0.03, b = 0.09 + 0.05 * nz;
+        // pasto: verde oliva como el de la obra, con manchas de unos metros (matas más oscuras, claros más secos)
+        const mancha = n2(x, z, 1 / 9, 37) * 0.6 + n2(x, z, 1 / 21, 61) * 0.4;
+        let r = 0.2 + 0.08 * nz + dry * 0.12 + mancha * 0.03, gg = 0.265 + 0.09 * nz + dry * 0.04 + mancha * 0.045, b = 0.055 + 0.025 * nz + mancha * 0.008;
         const rock = sstep(10, 42, h);
         r = mix(r, 0.4, rock * 0.75); gg = mix(gg, 0.38, rock * 0.75); b = mix(b, 0.33, rock * 0.75);
         const shore = 1 - sstep(0, 6, d);
         r = mix(r, 0.55, shore * 0.85); gg = mix(gg, 0.5, shore * 0.85); b = mix(b, 0.4, shore * 0.85);
         if (inR) { const k = 0.55 + 0.45 * sstep(0, 5, Math.min(-z, 100 + z)); r = 0.2 * k; gg = 0.2 * k; b = 0.16 * k; }
-        const pad = Math.max(padW(x, z, PLANT, 8), padW(x, z, FACT, 8));
+        // explanadas de ripio: el borde con el pasto es irregular, no un degradado parejo
+        const pad0 = Math.max(padW(x, z, PLANT, 8), padW(x, z, FACT, 8));
+        const pad = pad0 >= 1 ? 1 : sstep(0.3, 0.7, pad0 + n2(x, z, 1 / 6, 51) * 0.22);
         r = mix(r, 0.46, pad); gg = mix(gg, 0.46, pad); b = mix(b, 0.44, pad);
         col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b;
       }
@@ -92,18 +96,25 @@ export default {
       return tgeo;
     }
     const tgeo = crearTerreno(SEGX, SEGZ), tgeoMaq = crearTerreno(SEGX / 2, SEGZ / 2);
-    const grayDetail = () => {
-      const size = 256, f = kit.fbm(size, 6, 5, 3);
-      const c = document.createElement('canvas'); c.width = c.height = size;
-      const gc = c.getContext('2d'), img = gc.createImageData(size, size);
-      for (let i = 0; i < f.length; i++) { const v = 150 + f[i] * 105; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
-      gc.putImageData(img, 0, 0);
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      t.repeat.set((TX1 - TX0) / 9, (TZ1 - TZ0) / 9);
-      return t;
-    };
-    const gravelN = kit.makeSurface('gravel', { size: 256, seed: 3, repeat: [(TX1 - TX0) / 5, (TZ1 - TZ0) / 5], roughness: false }).normalMap;
-    const terreno = new THREE.Mesh(tgeo, new THREE.MeshStandardMaterial({ vertexColors: true, map: grayDetail(), normalMap: gravelN, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.96, metalness: 0, envMapIntensity: 0.45 }));
+    // Suelo del valle: el color sale de los vértices (pasto, roca, ribera, explanadas) y la fotografía de pasto pone el grano
+    // y el relieve fino; de la foto solo se usa su claridad, para que cada zona conserve su color
+    const matTerreno = kit.mat('grass', { repeat: [(TX1 - TX0) / 2.4, (TZ1 - TZ0) / 2.4], color: 0xffffff, normalScale: 0.75 });
+    matTerreno.vertexColors = true; matTerreno.envMapIntensity = 0.45;
+    const CLARO_MAQ = 0.6, CLARO_REAL = 0.5;
+    matTerreno.color.setScalar(CLARO_MAQ);
+    {
+      const previo = matTerreno.onBeforeCompile, clave = matTerreno.customProgramCacheKey.bind(matTerreno);
+      const media = /[?&]foto=0/.test(location.search) ? '0.108' : '0.145';   // claridad media de la textura de pasto
+      matTerreno.onBeforeCompile = (sh, r) => {
+        if (previo) previo(sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 granoT = texture2D( map, vMapUv );
+  diffuseColor.rgb *= clamp(dot(granoT.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${media}, 0.45, 1.8);
+#endif`);
+      };
+      matTerreno.customProgramCacheKey = () => clave() + '|grano';
+    }
+    const terreno = new THREE.Mesh(tgeo, matTerreno);
     terreno.receiveShadow = true; valle.add(terreno);
     // faldón: en la maqueta el terreno es un bloque fresado en capas de terciado de 4 m (7 mm en la mesa), como una maqueta
     // topográfica; a escala real queda en los bordes lejanos del valle y vuelve a ser tierra
@@ -167,7 +178,7 @@ export default {
     sembrar('roble', 200, (x, z) => onLand(x, z) && fbm2(x * 0.8 + 99, z * 0.8) > -0.2, 0.75, 1.2);
     sembrar('alamo', 120, (x, z) => ((z > 8 && z < 40) || (z < -108 && z > -140)) && offPads(x, z) && rng() < 0.8, 0.8, 1.1);
     sembrar('arbusto', 180, (x, z) => ((z > 4 && z < 30) || (z < -104 && z > -130)) && offPads(x, z), 0.8, 1.4);
-    const bosque = crearBosque(valle, puntos, { radio: 120, radioVR: 70, semilla: 42 });
+    const bosque = crearBosque(valle, puntos, { radio: 120, radioVR: 70, semilla: 42, altura: terrainH });
     // árboles de maqueta: en la mesa, las tarjetas del bosque reducidas a centímetros se ven como pasto disperso. Ahí los
     // árboles son copas de espuma sobre un tronco, como en una maqueta de presentación (dos llamadas de dibujo en total)
     const arbolesMaq = new THREE.Group(); arbolesMaq.name = 'arboles de maqueta'; valle.add(arbolesMaq);
@@ -218,18 +229,26 @@ export default {
         gc.beginPath(); gc.moveTo(x0, 256); gc.quadraticCurveTo(x0 + lean * 0.3, 256 - h * 0.6, x0 + lean, 256 - h); gc.stroke();
       }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const a = new THREE.PlaneGeometry(1.8, 3.2); a.translate(0, 1.6, 0);
+      const a = new THREE.PlaneGeometry(1.5, 3.0); a.translate(0, 1.5, 0);
       const b = a.clone(); b.rotateY(Math.PI / 2);
       const geo = kit.mergeGeometries([a, b]);
-      const n = 500;
+      const n = 760;
       juncos = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }), n);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler();
+      const rngExtra = kit.mulberry32(77);   // las matas sumadas después usan su propio azar, para no mover lo demás del valle
       for (let i = 0; i < n; i++) {
-        const near = rng() < 0.5, x = TX0 + 30 + rng() * (TX1 - TX0 - 60), z = near ? 0.2 + rng() * 2.5 : -100.2 - rng() * 2.5;
-        p.set(x, terrainH(x, z) - 0.1, z); const sc = 0.8 + rng() * 1.1; s.set(sc, sc, sc); e.set(0, rng() * 6.28, 0); q.setFromEuler(e);
+        const r = i < 500 ? rng : rngExtra;
+        const near = r() < 0.5, x = TX0 + 30 + r() * (TX1 - TX0 - 60), z = near ? 0.95 + r() * 2.4 : -100.95 - r() * 2.4;   // sin asomarse sobre el agua
+        // matas de 1,5 a 2,8 m, con la base algo enterrada
+        p.set(x, terrainH(x, z) - 0.22, z); const sc = 0.5 + r() * 0.45; s.set(sc, sc, sc); e.set(0, r() * 6.28, 0); q.setFromEuler(e);
         m.compose(p, q, s); juncos.setMatrixAt(i, m);
       }
       juncos.frustumCulled = false; valle.add(juncos);
+      // juncos fotografiados (tools/follaje/preparar.py); los dibujados quedan mientras carga la imagen y con foto=0
+      if (fotosActivas) new THREE.TextureLoader().load(new URL('../../assets/vegetacion/juncos.webp', import.meta.url).href, (t) => {
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        juncos.material.map = t; juncos.material.needsUpdate = true;
+      }, undefined, (e) => console.warn('Sin juncos fotografiados:', e));
     }
     { // rocas en las orillas
       const geo = new THREE.IcosahedronGeometry(1, 2);
@@ -252,72 +271,264 @@ export default {
     }
 
     // ---------------------------------------------------------------- edificios
-    const matBrick = kit.mat('brick', { repeat: [10, 2], color: 0xe8e2da, roughness: 1, normalScale: 0.9 });
-    const matConc = kit.mat('concrete', { repeat: [6, 3], color: 0xd9d6cf, roughness: 1, normalScale: 0.5 });
-    const matRoof = kit.mat('ribbed', { repeat: [14, 3], color: 0x9aa3ab, roughness: 1, metalness: 0.55, normalScale: 0.9 });
-    const matMetalR = kit.mat('ribbed', { repeat: [10, 2], color: 0xc9d1d8, roughness: 1, metalness: 0.45, normalScale: 0.8 });
+    const matBrick = kit.mat('brick', { repeat: [1, 1], color: 0xe8e2da, roughness: 1, normalScale: 0.9 });
+    const matConc = kit.mat('concrete', { repeat: [1, 1], color: 0xd9d6cf, roughness: 1, normalScale: 0.5 });
+    // la plancha y el hormigón de base son oscuros: el tinte pasa de 1 para llegar al zinc claro y a la pintura de las chimeneas
+    const matRoof = kit.mat('ribbed', { repeat: [1, 1], color: new THREE.Color(1.6, 1.42, 1.26), roughness: 1, metalness: 0.25, normalScale: 0.9 });
+    const matMetalR = kit.mat('ribbed', { repeat: [1, 1], color: new THREE.Color(2.2, 1.95, 1.72), roughness: 1, metalness: 0.2, normalScale: 0.8 });
     const matSteel = new THREE.MeshStandardMaterial({ color: 0x8b949c, metalness: 0.8, roughness: 0.42 });
     const matDark = new THREE.MeshStandardMaterial({ color: 0x2b2f34, metalness: 0.6, roughness: 0.5 });
-    const matRed = new THREE.MeshStandardMaterial({ color: 0xc4372b, roughness: 0.7 });
-    const matWhite = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 });
     const matCeramic = new THREE.MeshStandardMaterial({ color: 0xb98a5c, roughness: 0.35, metalness: 0.1 });
+    const matChimR = kit.mat('concrete', { repeat: [1, 1], color: new THREE.Color(1.5, 0.2, 0.15), roughness: 1, normalScale: 0.6 });
+    const matChimB = kit.mat('concrete', { repeat: [1, 1], color: new THREE.Color(2.2, 2.25, 2.35), roughness: 1, normalScale: 0.6 });
+    const matTrafo = new THREE.MeshStandardMaterial({ color: 0x6d7a76, roughness: 0.55, metalness: 0.3 });
+    const matGlass = new THREE.MeshStandardMaterial({ color: 0x1c2a33, metalness: 0.55, roughness: 0.1, envMapIntensity: 1.5 });
+    const matBaranda = new THREE.MeshStandardMaterial({ color: 0xe0b020, roughness: 0.6, metalness: 0.3 });
+    const matTanque = new THREE.MeshStandardMaterial({ color: 0xd5dadd, roughness: 0.5, metalness: 0.35 });
+    const matPorton = new THREE.MeshStandardMaterial({ color: 0x7f8a92, roughness: 0.5, metalness: 0.5 });
+    const matMalla = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5, map: (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d'); x.strokeStyle = '#b4bcc1'; x.lineWidth = 3.2;
+      for (const s of [-1, 1]) for (let k = -64; k <= 128; k += 32) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + s * 64, 64); x.stroke(); }
+      const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      return tx;
+    })() });
     const bld = new THREE.Group(); valle.add(bld);
-    const box = (w, h, d, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; bld.add(m); return m; };
-    const cyl = (r0, r1, h, mat, x, y, z, seg = 18) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, seg), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; bld.add(m); return m; };
-    const prism = (pts, depth, mat, x, y, z, axis = 'x') => {
+    const pon = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; bld.add(m); return m; };
+    // `lado`: la textura se repite cada tantos metros en cada cara, para que ladrillos y planchas tengan su tamaño real
+    const cajaM = (w, h, d, lado) => {
+      const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, caras = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * caras[f][0] / lado, uv.getY(i) * caras[f][1] / lado); }
+      return geo;
+    };
+    const box = (w, h, d, mat, x, y, z, cast = true, lado = 0) => pon(lado ? cajaM(w, h, d, lado) : new THREE.BoxGeometry(w, h, d), mat, x, y, z, cast);
+    const cyl = (r0, r1, h, mat, x, y, z, seg = 18, lado = 0) => {
+      const geo = new THREE.CylinderGeometry(r1, r0, h, seg);
+      if (lado) { const uv = geo.attributes.uv; for (let i = 0; i < (seg + 1) * 2; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * Math.max(r0, r1) / lado, uv.getY(i) * h / lado); }
+      return pon(geo, mat, x, y, z);
+    };
+    const ducto = (a, b, r, mat, seg = 12) => {
+      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), dir = new THREE.Vector3().subVectors(B, A);
+      const m = pon(new THREE.CylinderGeometry(r, r, dir.length(), seg), mat, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return m;
+    };
+    // `techo`: gira las UV para que las ondas de la plancha bajen por la pendiente en vez de correr a lo largo del edificio
+    const prism = (pts, depth, mat, x, y, z, axis = 'x', techo = false) => {
       const sh = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)));
       const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+      if (techo) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); }
       geo.translate(0, 0, -depth / 2); if (axis === 'x') geo.rotateY(Math.PI / 2);
-      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; bld.add(m); return m;
+      return pon(geo, mat, x, y, z);
     };
     const matLamp = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
     const chimney = (x, z, h, r) => {
       const seg = 6, sh = h / seg;
-      for (let i = 0; i < seg; i++) { const r0 = r * (1 - (i / seg) * 0.35), r1 = r * (1 - ((i + 1) / seg) * 0.35); cyl(r0, r1, sh, i % 2 ? matWhite : matRed, x, PAD_H + sh * (i + 0.5), z, 20); }
+      for (let i = 0; i < seg; i++) { const r0 = r * (1 - (i / seg) * 0.35), r1 = r * (1 - ((i + 1) / seg) * 0.35); cyl(r0, r1, sh, i % 2 ? matChimB : matChimR, x, PAD_H + sh * (i + 0.5), z, 28, 3); }
+      for (const f of [0.55, 0.93]) {   // plataformas de inspección con baranda
+        const rr = r * (1 - f * 0.35) + 0.75, yy = PAD_H + h * f;
+        cyl(rr, rr, 0.16, matSteel, x, yy, z, 20);
+        for (const dy of [0.55, 1.05]) pon(new THREE.TorusGeometry(rr - 0.04, 0.035, 6, 28), matBaranda, x, yy + dy, z, false).rotation.x = Math.PI / 2;
+        for (let k = 0; k < 10; k++) { const b = (k / 10) * Math.PI * 2; cyl(0.03, 0.03, 1.05, matBaranda, x + Math.cos(b) * (rr - 0.04), yy + 0.52, z + Math.sin(b) * (rr - 0.04), 6); }
+      }
+      box(0.5, h * 0.93, 0.08, matSteel, x, PAD_H + h * 0.465, z + r * 0.84 + 0.2);   // escala de gato
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 10, 8), matLamp);
       lamp.position.set(x, PAD_H + h + r * 0.3, z); bld.add(lamp);
     };
-    const winFacade = (w, h, x, y, z, rotY, cols, rows, seed) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({
-        map: kit.windowsColorTexture({ cols, rows, seed, base: '#b9b4aa' }), emissiveMap: kit.windowsTexture({ cols, rows, lit: 0.22, seed }), emissive: 0xffd9a0, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.1,
-      }));
-      m.position.set(x, y, z); m.rotation.y = rotY; m.receiveShadow = true; bld.add(m);
+    // Piezas de fachada: (x, y, z) es el centro de la pieza sobre el muro y `ry` hacia dónde mira (0 = +z, π = -z, ±π/2 = ±x)
+    const fachada = (x, y, z, ry) => {
+      const grupo = new THREE.Group(); grupo.position.set(x, y, z); grupo.rotation.y = ry; bld.add(grupo);
+      return (w, h, d, mat, px = 0, py = 0, pz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(px, py, pz); m.receiveShadow = true; grupo.add(m); };
     };
-    const pylon = (x, z, h = 26) => {
-      const p = new THREE.Group();
-      for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.35, h, 0.35), matSteel); leg.position.set(dx * 0.8, h / 2, dz * 0.8); p.add(leg); }
-      for (let i = 1; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.4 - i * 0.2, 0.18, 0.18), matSteel); b.position.set(0, (i * h) / 6.5, 0.8); p.add(b); const c = b.clone(); c.position.z = -0.8; p.add(c); }
-      for (const yy of [h - 3, h - 7]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(11, 0.4, 0.4), matSteel); arm.position.set(0, yy, 0); p.add(arm); for (const sx of [-4.5, 0, 4.5]) { const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.6, 8), matCeramic); ins.position.set(sx, yy - 1, 0); p.add(ins); } }
-      p.position.set(x, PAD_H, z); p.traverse((o) => { if (o.isMesh) o.castShadow = true; }); bld.add(p);
+    const ventana = (x, y, z, ry, w, h, cols = 3, rows = 4) => {
+      const pieza = fachada(x, y, z, ry), b = 0.12;
+      pieza(w, h, 0.06, matGlass, 0, 0, 0.02);
+      pieza(w + 2 * b, b, 0.16, matDark, 0, h / 2 + b / 2); pieza(w + 2 * b, b, 0.16, matDark, 0, -h / 2 - b / 2);
+      pieza(b, h, 0.16, matDark, -w / 2 - b / 2); pieza(b, h, 0.16, matDark, w / 2 + b / 2);
+      for (let i = 1; i < cols; i++) pieza(0.05, h, 0.1, matDark, -w / 2 + (i * w) / cols);
+      for (let j = 1; j < rows; j++) pieza(w, 0.05, 0.1, matDark, 0, -h / 2 + (j * h) / rows);
+      pieza(w + 0.5, 0.16, 0.34, matConc, 0, -h / 2 - b - 0.08, 0.1);
+    };
+    // portón de cortina metálica: `y` es el nivel del piso
+    const porton = (x, y, z, ry, w, h) => {
+      const pieza = fachada(x, y, z, ry);
+      pieza(w, h, 0.1, matPorton, 0, h / 2, 0.02);
+      for (let k = 1; k * 0.42 < h; k++) pieza(w, 0.035, 0.035, matDark, 0, k * 0.42, 0.08);
+      pieza(w + 0.5, 0.3, 0.3, matSteel, 0, h + 0.15, 0.08); pieza(0.25, h, 0.2, matSteel, -w / 2 - 0.125, h / 2, 0.04); pieza(0.25, h, 0.2, matSteel, w / 2 + 0.125, h / 2, 0.04);
+      for (const s of [-1, 1]) { pieza(0.22, 1.0, 0.22, matBaranda, s * (w / 2 + 0.6), 0.5, 0.5); }   // topes contra golpes
+    };
+    const puerta = (x, y, z, ry, w = 1.1, h = 2.2, alero = true) => {
+      const pieza = fachada(x, y, z, ry);
+      pieza(w, h, 0.08, matPorton, 0, h / 2, 0.02); pieza(w + 0.2, 0.1, 0.14, matDark, 0, h + 0.05, 0.03);
+      pieza(0.1, h, 0.14, matDark, -w / 2 - 0.05, h / 2, 0.03); pieza(0.1, h, 0.14, matDark, w / 2 + 0.05, h / 2, 0.03);
+      pieza(0.04, 0.14, 0.08, matSteel, w / 2 - 0.14, 1.05, 0.08); pieza(w * 0.5, 0.5, 0.02, matGlass, 0, h * 0.72, 0.07);
+      pieza(w + 0.8, 0.16, 1.0, matConc, 0, -0.08, 0.5);
+      if (alero) pieza(w + 1.2, 0.1, 1.2, matSteel, 0, h + 0.35, 0.6);
+    };
+    // estanque vertical: anillo de fundación, manto, techo cónico, zunchos, baranda en el techo y escala de gato en el ángulo `a`
+    const estanque = (x, z, r, h, mat, a = 0, lado = 0) => {
+      const y0 = PAD_H + 0.35;
+      cyl(r + 0.4, r + 0.4, 0.35, matConc, x, PAD_H + 0.175, z, 28);
+      cyl(r, r, h, mat, x, y0 + h / 2, z, 36, lado);
+      pon(new THREE.ConeGeometry(r + 0.06, r * 0.2, 36), matSteel, x, y0 + h + r * 0.1, z);
+      for (const f of [0.02, 0.26, 0.5, 0.74, 0.985]) cyl(r + 0.05, r + 0.05, 0.14, matSteel, x, y0 + h * f, z, 36);
+      for (const dy of [0.55, 1.05]) pon(new THREE.TorusGeometry(r - 0.06, 0.035, 6, 40), matBaranda, x, y0 + h + dy, z, false).rotation.x = Math.PI / 2;
+      for (let k = 0; k < 18; k++) { const b = (k / 18) * Math.PI * 2; cyl(0.03, 0.03, 1.05, matBaranda, x + Math.cos(b) * (r - 0.06), y0 + h + 0.52, z + Math.sin(b) * (r - 0.06), 6); }
+      const esc = new THREE.Group(); esc.position.set(x, y0, z); esc.rotation.y = -a; bld.add(esc);
+      const pz = (w, hh, d, px, py, pzz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), matSteel); m.position.set(px, py, pzz); m.castShadow = true; esc.add(m); };
+      for (const s of [-1, 1]) pz(0.05, h + 1.1, 0.05, r + 0.16, (h + 1.1) / 2, s * 0.24);
+      for (let yy = 0.3; yy < h + 1; yy += 0.3) pz(0.03, 0.03, 0.48, r + 0.16, yy, 0);
+      for (let yy = 1.5; yy < h; yy += 2.5) pz(0.16, 0.04, 0.04, r + 0.08, yy, 0);
+    };
+    // cerco de malla con postes y travesaño entre dos puntos
+    const reja = (x0, z0, x1, z1, h = 2.6) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 3)), y0 = PAD_H + 0.3;
+      const geo = new THREE.PlaneGeometry(L, h), uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 0.3, uv.getY(i) * h / 0.3);
+      pon(geo, matMalla, (x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2, false).rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+      for (let k = 0; k <= n; k++) cyl(0.05, 0.05, h + 0.1, matSteel, x0 + ((x1 - x0) * k) / n, y0 + (h + 0.1) / 2, z0 + ((z1 - z0) * k) / n, 8);
+      ducto([x0, y0 + h, z0], [x1, y0 + h, z1], 0.035, matSteel, 6);
+    };
+    // torre de alta tensión de celosía: montantes que se angostan hasta la cintura, cruces en cada tramo, dos crucetas
+    // con sus cadenas de aisladores y la punta del cable de guardia. Devuelve dónde cuelgan los conductores.
+    const pylon = (x, z, h = 26, ry = 0) => {
+      const p = new THREE.Group(), V = (a, b, c) => new THREE.Vector3(a, b, c), Y = new THREE.Vector3(0, 1, 0);
+      const barra = (a, b, s = 0.12, mat = matSteel) => {
+        const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.BoxGeometry(s, d.length(), s), mat);
+        m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; p.add(m);
+      };
+      const ancho = (y) => 2.6 + (0.55 - 2.6) * Math.min(1, y / (h * 0.8));
+      const esq = (y) => { const w = ancho(y); return [V(-w, y, -w), V(w, y, -w), V(w, y, w), V(-w, y, w)]; };
+      const N = 8;
+      for (let i = 0; i < N; i++) {
+        const A = esq((i * h) / N), B = esq(((i + 1) * h) / N);
+        for (let k = 0; k < 4; k++) {
+          const k2 = (k + 1) % 4;
+          barra(A[k], B[k], 0.2); barra(B[k], B[k2], 0.1); barra(A[k], B[k2], 0.08); barra(A[k2], B[k], 0.08);
+        }
+      }
+      const puntas = [];
+      for (const [yy, L] of [[h - 2.2, 4.6], [h - 6.8, 5.8]]) for (const s of [-1, 1]) {
+        const T = V(s * L, yy, 0);
+        for (const sz of [-1, 1]) { barra(V(s * ancho(yy), yy, sz * ancho(yy)), T, 0.11); barra(V(s * ancho(yy - 1.5), yy - 1.5, sz * ancho(yy - 1.5)), T, 0.09); }
+        const cad = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), matCeramic); cad.position.set(s * L, yy - 0.8, 0); p.add(cad);
+        for (let q = 0; q < 5; q++) { const dsc = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 10), matCeramic); dsc.position.set(s * L, yy - 0.3 - q * 0.27, 0); p.add(dsc); }
+        puntas.push(V(s * L, yy - 1.6, 0));
+      }
+      for (const c of esq(h)) barra(c, V(0, h + 1.8, 0), 0.08);
+      for (const c of esq(0)) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), matConc); f.position.set(c.x, 0.3, c.z); f.receiveShadow = true; p.add(f); }
+      p.position.set(x, PAD_H, z); p.rotation.y = ry; bld.add(p);
+      return puntas.map((v) => v.applyAxisAngle(Y, ry).add(V(x, PAD_H, z)));
+    };
+    // conductores entre dos torres, con su flecha
+    const tendido = (P, Q, flecha = 1.8) => {
+      for (let k = 0; k < P.length; k++) {
+        let ant = P[k].clone();
+        for (let i = 1; i <= 8; i++) {
+          const f = i / 8, pt = P[k].clone().lerp(Q[k], f); pt.y -= 4 * flecha * f * (1 - f);
+          ducto(ant.toArray(), pt.toArray(), 0.03, matDark, 5).castShadow = false; ant = pt;
+        }
+      }
     };
     const substation = (cx, cz) => {
-      box(24, 0.3, 18, matConc, cx, PAD_H + 0.15, cz, false);
-      for (const dx of [-7, 0, 7]) { box(4.2, 4.6, 3.6, matDark, cx + dx, PAD_H + 2.6, cz - 2); for (const sx of [-1.2, 0, 1.2]) cyl(0.35, 0.28, 1.8, matCeramic, cx + dx + sx, PAD_H + 5.4, cz - 2, 8); }
-      box(0.2, 3, 18, matSteel, cx - 12, PAD_H + 1.5, cz, false); box(0.2, 3, 18, matSteel, cx + 12, PAD_H + 1.5, cz, false); box(24, 3, 0.2, matSteel, cx, PAD_H + 1.5, cz + 9, false);
+      box(24, 0.3, 18, matConc, cx, PAD_H + 0.15, cz, false, 3);
+      for (const dx of [-7, 0, 7]) {   // transformadores: cuba, radiadores, estanque de expansión y pasatapas con sus campanas
+        const tx = cx + dx, tz = cz - 2, yb = PAD_H + 0.55;
+        box(4.6, 0.25, 4.0, matConc, tx, PAD_H + 0.42, tz, false);
+        box(3.4, 3.2, 2.2, matTrafo, tx, yb + 1.6, tz); box(3.6, 0.12, 2.4, matTrafo, tx, yb + 3.26, tz);
+        for (const lado of [-1, 1]) {
+          for (let k = -3; k <= 3; k++) box(0.07, 2.4, 0.55, matTrafo, tx + k * 0.42, yb + 1.7, tz + lado * 1.42);
+          box(3.0, 0.1, 0.1, matTrafo, tx, yb + 2.7, tz + lado * 1.2); box(3.0, 0.1, 0.1, matTrafo, tx, yb + 0.7, tz + lado * 1.2);
+        }
+        ducto([tx - 1.3, yb + 4.15, tz - 0.75], [tx + 1.3, yb + 4.15, tz - 0.75], 0.32, matTrafo, 12);
+        for (const sx of [-1, 1]) box(0.1, 0.6, 0.1, matTrafo, tx + sx * 0.9, yb + 3.6, tz - 0.75);
+        for (const sx of [-1.05, 0, 1.05]) {
+          cyl(0.11, 0.07, 1.5, matCeramic, tx + sx, yb + 4.05, tz + 0.5, 10);
+          for (let q = 0; q < 5; q++) cyl(0.22 - q * 0.015, 0.2 - q * 0.015, 0.06, matCeramic, tx + sx, yb + 3.55 + q * 0.26, tz + 0.5, 12);
+          cyl(0.05, 0.05, 0.25, matSteel, tx + sx, yb + 4.9, tz + 0.5, 8);
+        }
+      }
+      reja(cx - 12, cz - 9, cx - 12, cz + 9); reja(cx + 12, cz - 9, cx + 12, cz + 9); reja(cx - 12, cz + 9, cx + 12, cz + 9);
     };
-    { // planta eléctrica (orilla cercana)
-      const pc = { x: PLANT.cx, z: PLANT.cz };
-      box(48, 13, 24, matBrick, pc.x, PAD_H + 6.5, pc.z);
-      prism([[-12, 0], [12, 0], [0, 4.2]], 49, matRoof, pc.x, PAD_H + 13, pc.z, 'x');
-      winFacade(44, 8.5, pc.x, PAD_H + 7.4, pc.z - 12.06, Math.PI, 11, 3, 3);
-      box(14, 9, 12, matConc, pc.x - 33, PAD_H + 4.5, pc.z + 4);
-      box(16, 7, 10, matMetalR, pc.x + 38, PAD_H + 3.5, pc.z - 4);
+    { // planta eléctrica (orilla cercana): nave de ladrillo con ventanales, anexo de control, galpón, estanques y chimeneas
+      const pc = { x: PLANT.cx, z: PLANT.cz }, y0 = PAD_H;
+      box(48, 13, 24, matBrick, pc.x, y0 + 6.5, pc.z, true, 2.4);
+      box(48.5, 1.1, 24.5, matConc, pc.x, y0 + 0.55, pc.z, false, 3);
+      box(48.5, 0.45, 24.5, matConc, pc.x, y0 + 12.85, pc.z, false, 3);
+      prism([[-12.9, -0.25], [12.9, -0.25], [0, 4.3]], 49.6, matRoof, pc.x, y0 + 13.1, pc.z, 'x', true);
+      for (let k = -2; k <= 2; k++) { box(3.2, 0.9, 1.3, matSteel, pc.x + k * 9, y0 + 17.6, pc.z); box(3.6, 0.12, 1.9, matDark, pc.x + k * 9, y0 + 18.1, pc.z); }   // ventiladores de cumbrera
+      for (const s of [-1, 1]) {
+        box(49.6, 0.22, 0.3, matSteel, pc.x, y0 + 12.75, pc.z + s * 13.0, false);                                   // canaleta
+        for (const sx of [-1, 1]) ducto([pc.x + sx * 24.3, y0 + 12.7, pc.z + s * 12.2], [pc.x + sx * 24.3, y0 + 0.2, pc.z + s * 12.2], 0.09, matSteel, 8);   // bajadas
+      }
+      // fachada al río: ventanales y la entrada frente al camino del cable; fachada al patio: ventanales y dos portones
+      for (let k = -5; k <= 5; k++) {
+        const x = pc.x + k * 4;
+        if (k === -3) { puerta(x, y0 + 0.16, pc.z - 12.02, Math.PI, 2.2, 2.6); ventana(x, y0 + 7.6, pc.z - 12.02, Math.PI, 2.6, 3.4, 3, 2); }
+        else ventana(x, y0 + 6.3, pc.z - 12.02, Math.PI, 2.6, 6.2);
+        if (k === -2 || k === 2) { porton(x, y0 + 0.02, pc.z + 12.02, 0, 3.6, 5.2); ventana(x, y0 + 8.4, pc.z + 12.02, 0, 2.6, 2.0, 3, 1); }
+        else ventana(x, y0 + 6.3, pc.z + 12.02, 0, 2.6, 6.2);
+      }
+      for (const dz of [-6, 0, 6]) ventana(pc.x + 24.02, y0 + 6.3, pc.z + dz, Math.PI / 2, 2.6, 6.2);
+      puerta(pc.x + 24.02, y0 + 0.16, pc.z + 9.6, Math.PI / 2);
+      // anexo de control (hormigón) con dos pisos de ventanas, puerta y antepecho
+      const ax = pc.x - 33, az = pc.z + 4;
+      box(14, 9, 12, matConc, ax, y0 + 4.5, az, true, 3);
+      box(14.3, 0.5, 12.3, matConc, ax, y0 + 9.25, az, false, 3);
+      for (const yy of [2.4, 6.2]) for (const dx of [-4.4, 0, 4.4]) {
+        if (yy < 3 && dx === 0) puerta(ax, y0 + 0.16, az - 6.02, Math.PI); else ventana(ax + dx, y0 + yy, az - 6.02, Math.PI, 2.2, 1.5, 3, 1);
+        ventana(ax - 7.02, y0 + yy, az + dx * 0.9, -Math.PI / 2, 2.0, 1.5, 3, 1);
+      }
+      for (const dx of [-3, 3]) box(1.6, 1.0, 1.2, matSteel, ax + dx, y0 + 10.0, az + 2);                             // equipos de climatización
+      // galpón de plancha con techo de una agua y portón
+      const gx = pc.x + 38, gz = pc.z - 4;
+      box(16, 7, 10, matMetalR, gx, y0 + 3.5, gz, true, 1.2);
+      prism([[-8.4, 0], [8.4, 0], [8.4, 0.35], [-8.4, 1.7]], 10.8, matRoof, gx, y0 + 7, gz, 'z', true);
+      box(16.2, 0.7, 10.2, matConc, gx, y0 + 0.35, gz, false, 3);
+      porton(gx - 2.5, y0 + 0.02, gz - 5.02, Math.PI, 4.6, 4.8); puerta(gx + 4.5, y0 + 0.16, gz - 5.02, Math.PI);
+      // chimeneas con sus ductos de humos
       chimney(pc.x + 22, pc.z + 16, 54, 2.4); chimney(pc.x + 30, pc.z + 16, 48, 2.0);
-      for (const dx of [-6, 0, 6]) cyl(5, 5, 11, matSteel, pc.x - 30, PAD_H + 5.5, pc.z + 24 - (dx + 6) * 0.6, 24);
-      box(2.2, 2.2, 20, matSteel, pc.x - 20, PAD_H + 9, pc.z + 16, true);
-      substation(-8, 17); pylon(-32, 24); pylon(-32, 56, 24);
+      ducto([pc.x + 22, y0 + 8.5, pc.z + 11.8], [pc.x + 22, y0 + 8.5, pc.z + 14], 1.1, matSteel, 16);
+      ducto([pc.x + 22, y0 + 6, pc.z + 16], [pc.x + 30, y0 + 6, pc.z + 16], 0.9, matSteel, 16);
+      // estanques de agua y combustible, con su tubería hasta la nave sobre soportes
+      estanque(pc.x - 30, pc.z + 19, 4.6, 11, matTanque, Math.PI); estanque(pc.x - 30, pc.z + 29.5, 4.6, 11, matTanque, Math.PI);
+      for (const tz of [19, 29.5]) ducto([pc.x - 25.4, y0 + 3.2, pc.z + tz], [pc.x - 19, y0 + 3.2, pc.z + tz], 0.3, matSteel);
+      ducto([pc.x - 19, y0 + 3.2, pc.z + 29.5], [pc.x - 19, y0 + 3.2, pc.z + 12], 0.3, matSteel);
+      for (const tz of [15, 20, 25]) { box(0.22, 3.0, 0.22, matSteel, pc.x - 19, y0 + 1.5, pc.z + tz); box(1.2, 0.18, 0.3, matSteel, pc.x - 19, y0 + 2.85, pc.z + tz); }
+      substation(-8, 17); tendido(pylon(-32, 24), pylon(-32, 56, 24));
       box(12, 0.1, 28, matDark, 0, PAD_H + 0.06, 22, false);
     }
-    { // fábrica (orilla lejana)
-      const fx = FACT.cx, fz = FACT.cz;
-      for (let i = 0; i < 8; i++) prism([[0, 0], [9, 0], [9, 4.2], [0, 8.4]], 36, i % 2 ? matMetalR : matRoof, fx - 36 + i * 9, PAD_H, fz, 'z');
-      winFacade(70, 4.2, fx, PAD_H + 2.2, fz + 18.06, 0, 14, 2, 8);
-      box(74, 0.6, 40, matConc, fx, PAD_H + 0.3, fz, false);
-      for (let i = 0; i < 3; i++) { cyl(5.2, 5.2, 24, matMetalR, fx - 26 + i * 12, PAD_H + 12, fz + 36, 24); const cone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.6, 24), matSteel); cone.position.set(fx - 26 + i * 12, PAD_H + 25.8, fz + 36); cone.castShadow = true; bld.add(cone); }
-      box(30, 1.4, 1.4, matSteel, fx - 8, PAD_H + 14, fz + 26);
+    { // fábrica (orilla lejana): nave de plancha con techo en diente de sierra y lucernarios, silos, estanques y chimenea
+      const fx = FACT.cx, fz = FACT.cz, y0 = PAD_H + 0.6;
+      box(74, 0.6, 40, matConc, fx, PAD_H + 0.3, fz, false, 3);
+      box(72, 5.2, 36, matMetalR, fx, y0 + 2.6, fz, true, 1.2);
+      box(72.3, 1.0, 36.3, matConc, fx, y0 + 0.5, fz, false, 3);
+      for (let i = 0; i < 8; i++) {
+        prism([[0, 0], [9, 0], [0, 3.4]], 36.4, matRoof, fx - 36 + i * 9, y0 + 5.2, fz, 'z', true);
+        box(0.08, 2.5, 35.4, matGlass, fx - 36 + i * 9 - 0.03, y0 + 5.2 + 1.6, fz, false);                              // lucernario
+      }
+      for (let k = 0; k < 12; k++) {
+        const x = fx - 33 + k * 6;
+        if (k === 3 || k === 8) porton(x, y0 + 0.02, fz + 18.02, 0, 4.6, 4.4); else ventana(x, y0 + 3.3, fz + 18.02, 0, 3.4, 1.9, 4, 2);
+      }
+      puerta(fx - 36.02, y0, fz + 10, -Math.PI / 2); puerta(fx + 36.02, y0, fz + 10, Math.PI / 2);
+      for (let i = 0; i < 3; i++) {
+        const sx = fx - 34 + i * 12, sz = fz + 34;
+        cyl(5.2, 5.2, 24, matMetalR, sx, PAD_H + 12, sz, 28, 1.2);
+        pon(new THREE.ConeGeometry(5.6, 3.6, 28), matSteel, sx, PAD_H + 25.8, sz);
+        for (const f of [0.02, 0.25, 0.5, 0.75, 0.99]) cyl(5.26, 5.26, 0.16, matSteel, sx, PAD_H + 24 * f, sz, 28);
+        box(0.5, 24, 0.08, matSteel, sx, PAD_H + 12, sz + 5.3);                                                      // escala
+        cyl(0.4, 0.4, 2.2, matSteel, sx, PAD_H + 28.4, sz, 10);
+      }
+      // elevador de capachos junto a los silos, con la galería que reparte la carga sobre sus techos
+      box(1.6, 28.6, 1.6, matMetalR, fx - 42, PAD_H + 14.3, fz + 29.4, true, 1.2);
+      box(2.6, 2.4, 2.6, matSteel, fx - 42, PAD_H + 29.6, fz + 29.4);
+      box(32, 1.6, 1.6, matMetalR, fx - 25, PAD_H + 26.9, fz + 29.4, true, 1.2);
+      for (let i = 0; i < 3; i++) { const sx = fx - 34 + i * 12; box(0.3, 2.2, 0.3, matSteel, sx, PAD_H + 25.1, fz + 29.4); ducto([sx, PAD_H + 26.4, fz + 30.2], [sx, PAD_H + 26.4, fz + 33], 0.35, matSteel, 10); }
+      ducto([fx - 34, y0 + 1.6, fz + 18], [fx - 41.4, PAD_H + 1.6, fz + 28.8], 0.6, matMetalR, 4);
       chimney(fx + 44, fz - 8, 40, 2.1);
-      cyl(4.5, 4.5, 14, matSteel, fx + 52, PAD_H + 7, fz + 22, 20); cyl(4.5, 4.5, 14, matSteel, fx + 62, PAD_H + 7, fz + 22, 20);
-      substation(fx + 6, -112); pylon(fx - 30, -110); pylon(fx + 40, -112, 24);
+      estanque(fx + 48, fz + 24, 4.5, 14, matTanque, Math.PI / 2); estanque(fx + 58.5, fz + 24, 4.5, 14, matTanque, Math.PI / 2);
+      substation(fx + 6, -112); tendido(pylon(fx - 30, -110, 26, Math.PI / 2), pylon(fx + 40, -112, 24, Math.PI / 2), 3.2);
       box(14, 0.1, 30, matDark, fx + 24, PAD_H + 0.06, -135, false);
     }
     // los edificios son estáticos: se unen todas las piezas que comparten material (las torres, la subestación y las
@@ -776,8 +987,8 @@ export default {
     // ---------------------------------------------------------------- personas
     // Al otro lado de la mesa, de frente a quien llega: la ingeniera revisa el presupuesto en su tableta y mira el poste
     // de vez en cuando; el capataz, con los planos en la mano izquierda, señala la orilla de la planta (donde parte el cable).
-    const ing = kit.persona({ preset: 'ingeniera', semilla: 31, padre: g, x: 0.8, z: TABLE.z - 1.03, ry: -0.36 });
-    const cap = kit.persona({ preset: 'capataz', semilla: 32, padre: g, x: -0.74, z: TABLE.z - 1.07, ry: 0.3 });
+    const ing = kit.persona({ avatar: 'Female_Adult_07', preset: 'ingeniera', semilla: 31, padre: g, x: 0.8, z: TABLE.z - 1.03, ry: -0.36 });
+    const cap = kit.persona({ avatar: 'Construction_Male_05', preset: 'capataz', semilla: 32, padre: g, x: -0.74, z: TABLE.z - 1.07, ry: 0.3 });
     ing.posar('tableta').transicion(0.01);
     const texTab = (() => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 176;
@@ -844,6 +1055,7 @@ export default {
       const maq = m === 'maqueta';
       // la maqueta usa su terreno liviano, el faldón de capas, árboles de espuma y solo las rocas grandes
       terreno.geometry = maq ? tgeoMaq : tgeo;
+      matTerreno.color.setScalar(maq ? CLARO_MAQ : CLARO_REAL);
       faldon.material = maq ? matFaldonMaq : matFaldonReal;
       arbolesMaq.visible = maq; bosque.grupo.visible = !maq; juncos.visible = !maq;
       rocas.count = maq ? 48 : nRocas;

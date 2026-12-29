@@ -267,19 +267,32 @@ scene.add(ground);
   scene.add(llano);
 }
 
-// Senderos de grava desde la plaza a cada estación cercana: una sola malla con bordes irregulares
+// Senderos de grava desde la plaza a cada estación cercana: una sola malla con bordes irregulares. Nacen en el borde de la
+// losa (si partieran del centro, con tantas estaciones la taparían entera) y ahí los reúne un anillo de la misma grava
 const SENDEROS = [];
 {
-  const partes = [];
+  const partes = [], S0 = 6.7;
+  {
+    const N = 96, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      for (const r of [S0, 9.3 + noise.noise(c * 2.1, s * 2.1, 4.4) * 0.7 + noise.noise(c * 9, s * 9, 1.4) * 0.2]) { pos.push(c * r, 0.02, s * r); uv.push((c * r) / 2.4, (s * r) / 3); }
+      if (i) { const b = (i - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
+    partes.push(g);
+  }
   for (const l of LAYOUT) {
     if (l.id === 'autos') continue;
     const L = Math.hypot(l.pos[0], l.pos[1]);
     if (L - 6 < 4) continue;
-    const ux = l.pos[0] / L, uz = l.pos[1] / L, n = Math.ceil(L - 6);
+    const ux = l.pos[0] / L, uz = l.pos[1] / L, n = Math.ceil(L - 3 - S0);
     SENDEROS.push({ id: l.id, ux, uz, s0: 3, s1: L - 3, L });
     const pos = [], uv = [], idx = [];
     for (let k = 0; k <= n; k++) {
-      const s = 3 + ((L - 6) * k) / n;
+      const s = S0 + ((L - 3 - S0) * k) / n;
       for (const lado of [-1, 1]) {
         const w = 1.2 + noise.noise(s / 2.3, lado * 3.7, L) * 0.3 + noise.noise(s / 0.7, lado * 5.1, L) * 0.08;
         pos.push(ux * s - uz * w * lado, 0.02, uz * s + ux * w * lado);
@@ -302,23 +315,30 @@ const SENDEROS = [];
 }
 // Plaza de inicio: losa de hormigón con juntas de dilatación y manchas
 {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'), f = fbm(S, 6, 5, 12), img = g.createImageData(S, S);
-  for (let i = 0; i < f.length; i++) { const v = 196 + (f[i] - 0.5) * 44; img.data[i * 4] = v; img.data[i * 4 + 1] = v * 0.985; img.data[i * 4 + 2] = v * 0.95; img.data[i * 4 + 3] = 255; }
+  for (let i = 0; i < f.length; i++) { const v = 182 + (f[i] - 0.5) * 60; img.data[i * 4] = v; img.data[i * 4 + 1] = v * 0.985; img.data[i * 4 + 2] = v * 0.95; img.data[i * 4 + 3] = 255; }
   g.putImageData(img, 0, 0);
   const rng = mulberry32(14);
   for (let i = 0; i < 9; i++) {
-    const x = S * (0.15 + 0.7 * rng()), y = S * (0.15 + 0.7 * rng()), r = 18 + rng() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const x = S * (0.15 + 0.7 * rng()), y = S * (0.15 + 0.7 * rng()), r = 36 + rng() * 100, gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `rgba(70,62,52,${0.08 + rng() * 0.1})`); gr.addColorStop(1, 'rgba(70,62,52,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  g.strokeStyle = 'rgba(55,52,48,0.75)'; g.lineWidth = 2.2;
+  g.strokeStyle = 'rgba(55,52,48,0.75)'; g.lineWidth = 2.6;
   for (const r of [0.18, 0.36]) { g.beginPath(); g.arc(S / 2, S / 2, S * r, 0, Math.PI * 2); g.stroke(); }
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.13; g.beginPath(); g.moveTo(S / 2 + Math.cos(a) * S * 0.18, S / 2 + Math.sin(a) * S * 0.18); g.lineTo(S / 2 + Math.cos(a) * S * 0.5, S / 2 + Math.sin(a) * S * 0.5); g.stroke(); }
-  g.strokeStyle = 'rgba(60,56,50,0.5)'; g.lineWidth = 7; g.beginPath(); g.arc(S / 2, S / 2, S * 0.493, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(60,56,50,0.5)'; g.lineWidth = 12; g.beginPath(); g.arc(S / 2, S / 2, S * 0.493, 0, Math.PI * 2); g.stroke();
   const mapa = new THREE.CanvasTexture(c); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = 4;
   const mat = surfaceMaterial('concrete', { size: 256, seed: 5, repeat: [4, 4], color: 0xffffff, roughness: 1, normalScale: 0.5 });
-  mat.map = mapa; mat.color.setRGB(0.92, 0.92, 0.92);
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(7, 48), mat);
+  mat.map = mapa; mat.color.setRGB(0.5, 0.49, 0.47);
+  mat.polygonOffset = true; mat.polygonOffsetFactor = -4; mat.polygonOffsetUnits = -4; // siempre sobre la grava
+  if (fotosActivas) {
+    // grano del hormigón fotografiado, mezclado con las juntas y las manchas
+    const foto = new Image();
+    foto.onload = () => { const p = S / 5; g.globalCompositeOperation = 'overlay'; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) g.drawImage(foto, i * p, j * p, p + 0.5, p + 0.5); g.globalCompositeOperation = 'source-over'; mapa.needsUpdate = true; };
+    foto.src = new URL('../assets/texturas/concrete/color.jpg', import.meta.url).href;
+  }
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(7, 72), mat);
   plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.03; plaza.receiveShadow = true; scene.add(plaza);
 }
 
@@ -896,6 +916,7 @@ function dibujarConAO(r, re) {
     if (ao.lento > 90) { ao.activo = false; console.info('Oclusión ambiental desactivada: el equipo no alcanza 30 cuadros por segundo.'); }
   }
 }
+const ASPECTO_MIN = 1.12; // ancho sobre alto con que se encuadraron las estaciones
 app.renderizar = (r, sc, cam) => {
   const H = window.innerHeight, re = rectDe($esc);
   const aj = (q) => { const y = H - q.top - q.height; r.setViewport(q.left, y, q.width, q.height); r.setScissor(q.left, y, q.width, q.height); };
@@ -904,7 +925,12 @@ app.renderizar = (r, sc, cam) => {
   if (re.width > 2 && re.height > 2) {
     aj(re);
     const asp = re.width / re.height;
-    if (Math.abs(cam.aspect - asp) > 1e-3) { cam.aspect = asp; cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.aspect - asp) > 1e-3) {
+      // en una ventana angosta se abre el ángulo vertical, para que quepa el mismo ancho de escena que en una pantalla normal
+      const base = cam.userData.fovBase ??= cam.fov, k = Math.max(1, ASPECTO_MIN / asp);
+      cam.fov = Math.min(Math.max(base, 84), 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(base / 2)) * k)));
+      cam.aspect = asp; cam.updateProjectionMatrix();
+    }
     if (ao.listo && ao.activo) dibujarConAO(r, re); else r.render(sc, cam);
     frescas = true;
   }
@@ -1118,19 +1144,19 @@ if (inicial && PARAMS.has('cam')) {
   const v = inicial.api.vista.vr, p = aMundo(inicial, v.pos), yaw = inicial.layout.yaw + (v.yaw || 0);
   camera.position.set(p.x, sueloH(p.x, p.z) + (v.pos[1] || 0) + 1.6, p.z);
   orbit.target.set(p.x - Math.sin(yaw) * 3, camera.position.y - 0.7, p.z - Math.cos(yaw) * 3); orbit.update();
-  camera.fov = 90; camera.updateProjectionMatrix();
+  camera.fov = camera.userData.fovBase = 90; camera.updateProjectionMatrix();
   // en la revisión de VR el panel y el gráfico se ven en el espacio, como en las gafas
   camera.layers.enable(CAPA_GRAF); camera.layers.enable(CAPA_PANEL);
 } else if (!inicial && PARAMS.has('cam')) {
   const n = (k, d) => (PARAMS.has(k) ? PARAMS.get(k).split(',').map(Number) : d);
   camera.position.set(...n('cam', [0, 1.7, 8]));
   orbit.target.set(...n('mira', [0, 1.4, -6])); orbit.update();
-  if (VR_REVISION) { camera.fov = 90; camera.updateProjectionMatrix(); }
+  if (VR_REVISION) { camera.fov = camera.userData.fovBase = 90; camera.updateProjectionMatrix(); }
 } else if (!inicial && VR_REVISION) {
   // desde la plaza, donde empieza la sesión de VR
   camera.position.set(app.xrStart.position[0], 1.6, app.xrStart.position[2]);
   orbit.target.set(app.xrStart.position[0], 0.9, app.xrStart.position[2] - 3); orbit.update();
-  camera.fov = 90; camera.updateProjectionMatrix();
+  camera.fov = camera.userData.fovBase = 90; camera.updateProjectionMatrix();
 }
 if (PARAMS.get('ui') === '0') document.body.classList.add('sin-ui');
 if (PARAMS.get('info') === '1') {

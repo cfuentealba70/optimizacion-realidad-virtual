@@ -37,9 +37,8 @@ export default {
     const perfil = new THREE.MeshStandardMaterial({ color: 0x3b4a57, metalness: 0.55, roughness: 0.5 });
     {
       const p = [];
-      for (const x of [-11, -5.5, 0, 5.5, 11]) for (const z of [ZF, ZF + D]) {
-        p.push(new THREE.BoxGeometry(0.22, H, 0.22).translate(x, H / 2, z));
-      }
+      for (const x of [-11, -5.5, 0, 5.5, 11]) p.push(new THREE.BoxGeometry(0.22, H, 0.22).translate(x, H / 2, ZF));
+      for (const x of [-11, 11]) p.push(new THREE.BoxGeometry(0.3, H, 0.3).translate(x, H / 2, ZF + D));
       // cerchas a dos aguas, costaneras y la viga de borde
       const cumbre = H + 0.9, zc = ZF + D / 2;
       const viga = (a, b, w = 0.12) => { const L = a.distanceTo(b), m = new THREE.BoxGeometry(w, w, L); m.lookAt(b.clone().sub(a)); m.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return m; };
@@ -49,6 +48,10 @@ export default {
         for (let k = 1; k < 5; k++) { const t = k / 5; p.push(viga(V(x, H, ZF + D * t), V(x, H + 0.9 * (1 - Math.abs(2 * t - 1)), ZF + D * t), 0.06)); }
       }
       for (let k = 0; k <= 6; k++) { const t = k / 6; for (const lado of [0, 1]) { const z = lado ? zc + (ZF + D - zc) * t : zc + (ZF - zc) * t; p.push(viga(V(-11, cumbre - 0.9 * t + 0.08, z), V(11, cumbre - 0.9 * t + 0.08, z), 0.07)); } }
+      // frente abierto: una viga reticulada salva los 22 m y recibe las cerchas, sin pilares que tapen la vista
+      const zf = ZF + D, yb = H - 1.05, paso = 1.1;
+      p.push(viga(V(-11, H, zf), V(11, H, zf), 0.16), viga(V(-11, yb, zf), V(11, yb, zf), 0.16));
+      for (let i = 0; i < 20; i++) { const xa = -11 + i * paso, sube = i % 2 === 0; p.push(viga(V(xa, sube ? yb : H, zf), V(xa + paso, sube ? H : yb, zf), 0.075)); if (i) p.push(viga(V(xa, yb, zf), V(xa, H, zf), 0.055)); }
       kit.malla(kit.mergeGeometries(p), perfil, { padre: g });
       // planchas del techo (dos aguas) y muros trasero e izquierdo
       for (const lado of [-1, 1]) {
@@ -63,9 +66,12 @@ export default {
       hg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, D, 0, D / 2, 0.9], 2)); hg.computeVertexNormals();
       kit.malla(hg, zinc, { padre: g });
     }
-    // foco colgante escaneado, con la ampolleta encendida y la luz que deja en el piso
-    ponerObjeto('hanging_industrial_lamp', [[XL, M.H + 1.33, ZL, 0, 1]], { padre: g, sombra: false });
-    kit.malla(new THREE.SphereGeometry(0.07, 16, 10), basic(0xfff3cf), { x: XL, y: M.H + 0.02, z: ZL, padre: g, sombra: false });
+    // foco colgante escaneado, con la ampolleta encendida (a 6 m justos), el cable que lo cuelga de la cumbrera y la luz que
+    // deja en el piso. El modelo mide 1,36 m con su propio cable y la rejilla ocupa los 30 cm de abajo.
+    const BASE = M.H - 0.15;
+    ponerObjeto('hanging_industrial_lamp', [[XL, BASE, ZL, 0, 1]], { padre: g, sombra: false });
+    { const y0 = BASE + 1.33, y1 = H + 0.9 * (1 - Math.abs(ZL - (ZF + D / 2)) / (D / 2 + 0.2)); kit.cilindro(0.012, 0.012, y1 - y0, new THREE.MeshStandardMaterial({ color: 0x1b1f23, roughness: 0.8 }), { x: XL, y: (y0 + y1) / 2, z: ZL, padre: g, sombra: false }); }
+    kit.malla(new THREE.SphereGeometry(0.07, 16, 10), basic(0xfff3cf), { x: XL, y: M.H, z: ZL, padre: g, sombra: false });
     const halo = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
       const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.25, 'rgba(255,225,170,0.45)'); gr.addColorStop(1, 'rgba(255,220,160,0)');
@@ -73,7 +79,7 @@ export default {
       return new THREE.CanvasTexture(c);
     })();
     const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xfff0d0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    brillo.scale.setScalar(0.9); brillo.position.set(XL, M.H + 0.02, ZL); g.add(brillo);
+    brillo.scale.setScalar(0.9); brillo.position.set(XL, M.H, ZL); g.add(brillo);
     const pozo = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
       const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -149,17 +155,17 @@ export default {
       obrero.grupo.position.set(xp, 0, ZL);
       if (t > 0.001 || reloj.corriendo) obrero.fijarClip(CICLO, ((x * 1.1) / 1.4) % 1.1); else { obrero.posar('reposo'); obrero.actualizar(0.5); }
       kit.moverBarra(rayo, [XL, M.H - 0.05, ZL], [xs, 0.03, ZL]);
-      kit.moverBarra(cotaX, [XL, 0.05, ZC], [Math.max(XL + 0.01, xp), 0.05, ZC]);
-      kit.moverBarra(cotaS, [xp, 0.05, ZC + 0.12], [Math.max(xp + 0.01, xs), 0.05, ZC + 0.12]);
+      kit.moverBarra(cotaX, [XL, 0.14, ZC], [Math.max(XL + 0.01, xp), 0.14, ZC]);
+      kit.moverBarra(cotaS, [xp, 0.14, ZC], [Math.max(xp + 0.01, xs), 0.14, ZC]);
       kit.moverBarra(cotaH, [xp + 0.32, 0.02, ZL + 0.3], [xp + 0.32, M.h, ZL + 0.3]);
       tris.visible = s.triangulos;
       if (s.triangulos) { triP.set([XL, M.H, ZL, XL, 0.03, ZL, xs, 0.03, ZL, xp, M.h, ZL - 0.01, xp, 0.03, ZL - 0.01, xs, 0.03, ZL - 0.01]); triG.attributes.position.needsUpdate = true; }
       if (rotulos) {
-        kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set((XL + xp) / 2, 0.42, ZC + 0.35);
-        kit.cambiarEtiqueta(ls, `s = ${kit.num(sl, 2)} m`); ls.position.set((xp + xs) / 2, 0.42, ZC + 0.75); ls.visible = sl > 0.15;
-        lh.position.set(xp + 0.75, M.h * 0.55, ZL + 0.3);
+        kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set(Math.min((XL + xp) / 2, xp - 1.15), 0.55, ZC + 0.6);
+        kit.cambiarEtiqueta(ls, `s = ${kit.num(sl, 2)} m`); ls.position.set(Math.max((xp + xs) / 2, xp + 1.0), 0.55, ZC + 0.6); ls.visible = sl > 0.15;
+        lh.position.set(xp + 0.32, M.h + 0.3, ZL + 0.3);
         kit.cambiarEtiqueta(lv, s.revelar ? `punta a ${kit.num(x + sl, 2)} m · avanza a 2 m/s` : `punta de la sombra a ${kit.num(x + sl, 2)} m`);
-        lv.position.set(xs, 0.5, ZL - 0.7);
+        lv.position.set(Math.min(xs + 2.1, 8.4), 1.3, ZL);
       }
       dibujarSombra();
     }
@@ -177,7 +183,7 @@ export default {
 
     function revelar() {
       graf.removePoint('inst');
-      if (s.revelar) graf.addPoint('inst', M.instante, M.s(M.instante), { color: 0x6fe3a2, labelX: 'x = 7 m', labelY: 's = 3' });
+      if (s.revelar) graf.addPoint('inst', M.instante, M.s(M.instante), { color: 0x6fe3a2, labelX: '5 s', labelY: 's = 3' });
       s.ultimo = -1;
     }
     const tasa = (v, u) => `${kit.num(v, 2)} ${u}`;
@@ -223,7 +229,7 @@ export default {
       radioSombra: 15,
       alturaCartel: 9.6,
       laminaVR: { angulo: 52 },
-      vista: { escritorio: { camara: [2.75, 3.4, 11.5], objetivo: [0.2, 2.2, -1.5] }, vr: { pos: [2.75, 0, 7.6], yaw: 0.2 } },
+      vista: { escritorio: { camara: [0.6, 4.7, 13.6], objetivo: [0.45, 2.35, -1] }, vr: { pos: [0.6, 0, 9.6], yaw: 0 } },
       dom: [
         vel(),
         { tipo: 'rango', etiqueta: 't', min: 0, max: M.fin, paso: 0.05, get: () => reloj.t, set: (v) => reloj.fijar(v), formato: (v) => `${kit.num(v, 2)} s` },

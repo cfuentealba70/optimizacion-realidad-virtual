@@ -111,7 +111,7 @@ export default {
     const orilla = kit.barra([0, 0, 0], [0, 0, 1], 0.02, basic(0xff8c1a)); orilla.castShadow = false; g.add(orilla);
     const et = (t, c, fg = '#08202c', alto = 0.36) => { const l = kit.etiqueta(t, alto, { bg: c, color: fg }); g.add(l); return l; };
     const lh = et('h', '#5cc8ff'), lx = et('x', '#ffb347', '#1a1206');
-    const l9 = et('rampa: baja 1,5 m en 9 m', 'rgba(12,20,32,0.86)', '#ffffff', 0.3); l9.position.set(XA + 2.2, TOP + 0.55, ZA - 0.6);
+    const l9 = et('rampa: baja 1,5 m en 9 m', 'rgba(12,20,32,0.86)', '#ffffff', 0.3); l9.position.set(XA + 3.4, TOP + 1.0, ZA - 0.6);
 
     // ------------------------------------------------------------ personas y utilería
     const operario = kit.persona({ avatar: 'Construction_Male_08', preset: 'operador', semilla: 63, padre: g, x: XB + 0.9, z: ZB + 0.75, ry: -2.4 });
@@ -139,8 +139,8 @@ export default {
       kit.moverBarra(cotaH, [XB - 0.12, 0.01, ZA + 0.15], [XB - 0.12, Math.max(0.011, h), ZA + 0.15]);
       kit.moverBarra(cotaX, [Math.min(XB - 0.01, xo), h + 0.03, ZA + 0.15], [XB, h + 0.03, ZA + 0.15]);
       kit.moverBarra(orilla, [xo, h + 0.012, ZA], [xo, h + 0.012, ZB]);
-      kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 2)} m`); lh.position.set(XB - 0.55, h / 2 + 0.25, ZA + 0.35);
-      kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set(XB - x / 2, h + 0.42, ZA + 0.35);
+      kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 2)} m`); lh.position.set(XB - 0.65, TOP + 0.3, ZA + 0.1);
+      kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set(XB - Math.min(3.4, Math.max(x / 2, 2.5)), h + 0.42, ZA + 0.35);
     }
 
     // ------------------------------------------------------------ gráfico y panel
@@ -195,8 +195,8 @@ export default {
       paneles: [panel],
       radioSombra: 15,
       alturaCartel: 6.2,
-      laminaVR: { angulo: 52, altura: TOP + 1.1 },
-      vista: { escritorio: { camara: [2.4, TOP + 4.4, 6.4], objetivo: [1.4, 0.2, -0.4] }, vr: { pos: [0.2, TOP, 3.4], yaw: 0 } },
+      laminaVR: { angulo: 52 },
+      vista: { escritorio: { camara: [2.4, TOP + 4.4, 6.4], objetivo: [1.4, 0.2, -0.4] }, vr: { pos: [2.7, TOP, 3.5], yaw: 0 } },
       dom: [
         { tipo: 'boton', etiqueta: () => (reloj.corriendo ? '❚❚ Pausar' : '▶ Reproducir'), accion: () => reloj.alternar() },
         { tipo: 'rango', etiqueta: 't', min: T0, max: M.fin, paso: 0.25, get: () => reloj.t, set: (v) => reloj.fijar(v), formato: (v) => `${kit.num(v, 1)} min` },

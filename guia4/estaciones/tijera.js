@@ -162,7 +162,7 @@ export default {
       kit.moverBarra(cotaX, [XF, Y0 - 0.12, ZS + 0.32], [XF + x, Y0 - 0.12, ZS + 0.32]);
       kit.moverBarra(cotaT, [XF + x + 0.3, Y0, ZS + 0.2], [XF + x + 0.3, Y0 + h, ZS + 0.2]);
       kit.cambiarEtiqueta(lH, `H = ${kit.num(H, 2)} m`); lH.position.set(XF - 1.25, Y0 + H / 2, ZS + 0.3);
-      kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set(XF + x / 2, 0.3, ZS + 0.95);
+      kit.cambiarEtiqueta(lx, `x = ${kit.num(x, 2)} m`); lx.position.set(XF + x / 2, 0.3, ZS + 1.3);
       kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 2)} m`); lh.position.set(XF + x + 0.95, Y0 + h / 2, ZS + 0.25);
     }
 
@@ -179,7 +179,7 @@ export default {
 
     function revelar() {
       graf.removePoint('inst');
-      if (s.revelar) graf.addPoint('inst', M.instante, 6, { color: 0x6fe3a2, labelX: 'x = 2 m', labelY: 'H = 6' });
+      if (s.revelar) graf.addPoint('inst', M.instante, 6, { color: 0x6fe3a2, labelX: '8 s', labelY: 'H = 6' });
       s.ultimo = -1;
     }
     const panel = kit.panelEstandar({

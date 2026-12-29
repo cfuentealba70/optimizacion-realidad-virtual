@@ -127,8 +127,8 @@ export default {
       ecuador.scale.setScalar(r * 1.002); ecuador.position.set(BX, y, BZ);
       kit.moverBarra(radio, [BX, y, BZ + 0.002], [BX + r * 0.94, y + r * 0.34, BZ + 0.002]);
       centroP.position.set(BX, y, BZ);
-      kit.cambiarEtiqueta(lr, `r = ${kit.num(M.r(t), 1)} cm`); lr.position.set(BX + r + 0.45, y + 0.25, BZ + 0.1);
-      kit.cambiarEtiqueta(lv, `V = ${kit.num(M.V(t) / 1000, 0)} L`); lv.position.set(BX, y + r + 0.28, BZ);
+      kit.cambiarEtiqueta(lr, `r = ${kit.num(M.r(t), 1)} cm`); lr.position.set(BX + r + 0.5, y + r * 0.34, BZ + 0.1);
+      kit.cambiarEtiqueta(lv, `V = ${kit.num(M.V(t) / 1000, 0)} L`); lv.position.set(BX, y + Math.max(r, 0.2) + 0.32, BZ);
     }
 
     // ------------------------------------------------------------ gráfico y panel

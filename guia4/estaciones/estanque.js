@@ -22,8 +22,8 @@ export default {
     const losa = kit.mat('concrete', { repeat: [6, 4], color: 0xd2cdc3, normalScale: 0.6 });
     losa.polygonOffset = true; losa.polygonOffsetFactor = -3; losa.polygonOffsetUnits = -3;
     // acero inoxidable: metal pulido que refleja el cielo fotográfico de la escena
-    const inox = new THREE.MeshStandardMaterial({ color: 0xd4d8db, metalness: 1, roughness: 0.27, envMapIntensity: 1.15 });
-    const inoxPlancha = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, metalness: 1, roughness: 0.34, envMapIntensity: 1.1 });
+    const inox = new THREE.MeshStandardMaterial({ color: 0xc3ced9, metalness: 1, roughness: 0.32, envMapIntensity: 1.3 });
+    const inoxPlancha = new THREE.MeshStandardMaterial({ color: 0xb4bfca, metalness: 1, roughness: 0.42, envMapIntensity: 1.0 });
     const hormigon = kit.mat('concrete', { repeat: [2, 1], color: 0xbdb7ac });
     const madera = kit.mat('wood', { repeat: [1, 4], color: 0x9c7a55 });
     const rojo = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5 });
@@ -106,7 +106,7 @@ export default {
     // ------------------------------------------------------------ personas
     const soldador = kit.persona({ avatar: 'Construction_Male_03', preset: 'obrero', semilla: 81, padre: g, x: -2.0, z: -1.25, ry: 2.6 });
     soldador.posar('brazosCruzados').transicion(0.01);
-    const ingeniera = kit.persona({ avatar: 'Female_Adult_07', preset: 'ingeniera', semilla: 44, padre: g, x: -1.75, z: 1.7, ry: 2.5 });
+    const ingeniera = kit.persona({ avatar: 'Female_Adult_07', preset: 'ingeniera', semilla: 44, padre: g, x: -2.9, z: 0.75, ry: 1.75 });
     ingeniera.posar('tableta').transicion(0.01);
     kit.tableta(ingeniera, { padre: g });
     const cima = new THREE.Object3D(); g.add(cima);
@@ -126,11 +126,11 @@ export default {
       kit.moverBarra(cotaR, [0, yTop + 0.16, ZC + 0.02], [r, yTop + 0.16, ZC + 0.02]);
       kit.moverBarra(cotaH, [-r - 0.25, PED, 0.25], [-r - 0.25, yTop, 0.25]);
       kit.cambiarEtiqueta(lr, `r = ${kit.num(r, 3)} m`); lr.position.set(r / 2, yTop + 0.46, 0.1);
-      kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 3)} m`); lh.position.set(-r - 0.62, PED + h / 2, 0.3);
+      kit.cambiarEtiqueta(lh, `h = ${kit.num(h, 3)} m`); lh.position.set(-r - 0.72, Math.max(PED + h / 2, 0.75), 0.3);
       cima.position.set(0, yTop, 0);
       const L = 2 * PI * r;
       lManto.visible = lTapas.visible = s.plancha;
-      kit.cambiarEtiqueta(lManto, `manto 2πr·h = ${kit.num(L * h, 2)} m²`); lManto.position.set(1.7 + Math.min(L, 6) / 2, 0.5, 0.25 + h + 0.3);
+      kit.cambiarEtiqueta(lManto, `manto 2πr·h = ${kit.num(L * h, 2)} m²`); lManto.position.set(1.7 + Math.min(L, 2.8) / 2, 0.5, 0.25 + Math.min(h, 1.2) + 0.3);
       kit.cambiarEtiqueta(lTapas, `tapas 2πr² = ${kit.num(2 * PI * r * r, 2)} m²`); lTapas.position.set(1.7 + 2 * r + 0.07, 0.5, 0.25 - 2 * r - 0.45);
     }
 
@@ -185,7 +185,7 @@ export default {
       radioSombra: 10,
       alturaCartel: 4.6,
       laminaVR: { angulo: 52 },
-      vista: { escritorio: { camara: [-1.4, 2.8, 8.2], objetivo: [1.4, 1.0, -1.2] }, vr: { pos: [0.4, 0, 5.4], yaw: 0 } },
+      vista: { escritorio: { camara: [-1.4, 2.8, 8.2], objetivo: [1.4, 1.0, -1.2] }, vr: { pos: [2.0, 0, 6.8], yaw: 0 } },
       dom: [
         { tipo: 'rango', etiqueta: 'r', min: 0.3, max: 1.2, paso: 0.005, get: () => s.r, set: (v) => fijarR(v), formato: (v) => `${kit.num(v, 3)} m` },
         { tipo: 'boton', etiqueta: 'Ir al óptimo', accion: opt },

@@ -106,7 +106,7 @@ export default {
     const asa = kit.malla(new THREE.SphereGeometry(0.12, 18, 12), basic(0xff8c1a), { padre: g, sombra: false });
     const et = (t, c, fg = '#08202c', alto = 0.5) => { const l = kit.etiqueta(t, alto, { bg: c, color: fg }); g.add(l); return l; };
     const lx = et('x', '#ffb347', '#1a1206'), ly = et('y', '#5cc8ff'), lA = et('', '#6fe3a2', '#0b201b', 0.6);
-    const lMuro = et('contenedores: el cuarto lado', 'rgba(12,20,32,0.86)', '#ffffff', 0.4); lMuro.position.set(0, HC + 0.55, -AC / 2);
+    const lMuro = et('contenedores: el cuarto lado', 'rgba(12,20,32,0.86)', '#ffffff', 0.4); lMuro.position.set(-7.4, HC + 0.55, -AC / 2);
 
     function construir() {
       const x = s.x, y = M.y(x), A = [-y / 2, 0.05], B = [-y / 2, x], C = [y / 2, x], D = [y / 2, 0.05];
@@ -179,7 +179,7 @@ export default {
       radioSombra: 17,
       alturaCartel: 5.2,
       laminaVR: { angulo: 52 },
-      vista: { escritorio: { camara: [2.5, 10.5, 21], objetivo: [0, 0, 3.5] }, vr: { pos: [0.4, 0, 13.4], yaw: 0 } },
+      vista: { escritorio: { camara: [2.5, 10.5, 21], objetivo: [0, 0, 3.5] }, vr: { pos: [0.4, 0, 15.6], yaw: 0 } },
       dom: [
         { tipo: 'rango', etiqueta: 'x', min: 1.5, max: 10.5, paso: 0.05, get: () => s.x, set: (v) => fijarX(v), formato: (v) => `${kit.num(v, 2)} m` },
         { tipo: 'boton', etiqueta: 'Ir al óptimo', accion: opt },

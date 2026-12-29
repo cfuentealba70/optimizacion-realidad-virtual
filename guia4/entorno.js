@@ -198,13 +198,22 @@ varying vec2 vUvA;
 varying float vTras;
 varying float vHoja;
 vec4 atlas(sampler2D t) {
-  vec2 uv = vRegion.xy + fract(vUvA) * vRegion.zw;
-  return textureGrad(t, uv, dFdx(vUvA) * vRegion.zw, dFdy(vUvA) * vRegion.zw);
+  vec2 f = fract(vUvA), gx = dFdx(vUvA) * vRegion.zw, gy = dFdy(vUvA) * vRegion.zw;
+  //RECORTE
+  return textureGrad(t, vRegion.xy + f * vRegion.zw, gx, gy);
 }`);
     fs = fs.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor *= atlas(map);\n#endif')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\n  roughnessFactor *= atlas(roughnessMap).g;\n#endif')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n  metalnessFactor *= atlas(metalnessMap).b;\n#endif')
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.split('texture2D( normalMap, vNormalMapUv )').join('atlas( normalMap )'));
+    // calcos del suelo: a lo lejos el nivel de detalle no pasa de media región y junto al borde se lee un poco más adentro. Sin
+    // esto, las huellas y el camino toman el color de las regiones vecinas del atlas y se ven blancos
+    if (mate) fs = fs.replace('//RECORTE', `const vec2 T = vec2(1024.0, 512.0);
+  float ax = length(gx * T), ay = length(gy * T), mayor = max(max(ax, ay), 1e-4), k = min(1.0, 0.5 * vRegion.z * T.x / mayor);
+  gx *= k; gy *= k;
+  vec2 h = min(vec2(0.49), (max(max(min(ax, ay), mayor * 0.25) * k, 1.0) / T + 0.5 * max(abs(gx), abs(gy))) / vRegion.zw);
+  f.x = clamp(f.x, h.x, 1.0 - h.x);
+  if (vRegion.w < 0.499) f.y = clamp(f.y, h.y, 1.0 - h.y);`);
     if (sinVolteo) fs = fs.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     // mate: los calcos del suelo no reflejan el cielo en ángulo rasante (se verían como franjas claras)
     if (mate) fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 0.25;');
@@ -654,7 +663,7 @@ function atlasVegetacion() {
 // ------------------------------------------------------------------ calcos sobre el suelo (huellas, camino, manchas, grava y tierra)
 function atlasCalcos() {
   const W = 1024, N = 512, d = new Uint8Array(W * N * 4), alt = new Float32Array(W * N);
-  const nh = fbmP(3, 12, 3, 201), nc = fbmP(4, 16, 4, 202), np = fbmP(30, 120, 1, 203), nm = fbmP(6, 6, 4, 204), nm2 = fbmP(9, 9, 3, 205);
+  const nh = fbmP(3, 12, 3, 201), nc = fbmP(4, 16, 4, 202), np = fbmP(24, 76, 1, 203), nm = fbmP(6, 6, 4, 204), nm2 = fbmP(9, 9, 3, 205);
   const pon = (i, j, r, g, b, a) => { const k = (j * W + i) * 4; d[k] = clamp(r, 0, 1) * 255; d[k + 1] = clamp(g, 0, 1) * 255; d[k + 2] = clamp(b, 0, 1) * 255; d[k + 3] = clamp(a, 0, 1) * 255; };
   for (let j = 0; j < N; j++) for (let i = 0; i < 128; i++) {
     // huella de neumático: tacos en V, bordes suaves (u a lo ancho, v a lo largo, 0,6 m por repetición)
@@ -664,7 +673,7 @@ function atlasCalcos() {
     alt[j * W + i] = borde * (0.5 - taco * 0.5);
     // camino de tierra
     const m2 = nc(u, v), pe = sstep(0.8, 0.9, np(u, v));
-    pon(128 + i, j, lerp(0.44 * (0.8 + 0.4 * m2), 0.66, pe), lerp(0.37 * (0.8 + 0.4 * m2), 0.62, pe), lerp(0.28 * (0.8 + 0.4 * m2), 0.55, pe), sstep(0, 0.2, u) * sstep(1, 0.8, u) * (0.75 + 0.25 * m2));
+    pon(128 + i, j, lerp(0.44 * (0.8 + 0.4 * m2), 0.54, pe), lerp(0.37 * (0.8 + 0.4 * m2), 0.48, pe), lerp(0.28 * (0.8 + 0.4 * m2), 0.4, pe), sstep(0, 0.2, u) * sstep(1, 0.8, u) * (0.75 + 0.25 * m2));
     alt[j * W + 128 + i] = m2 * 0.6 + pe * 0.5;
   }
   for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
@@ -704,6 +713,8 @@ function atlasCalcos() {
     piedras(512, 9, 0.95, 1.6, 4.4, [0.38, 0.36], 221);
     piedras(512, 6, 0.6, 0.9, 2.0, [0.3, 0.4], 222);
     piedras(768, 22, 0.55, 1.2, 3.2, [0.3, 0.26], 223);
+    // la mitad de abajo repite la de arriba: así el muestreo de lejos no encuentra texeles vacíos al pasar de una repetición a otra
+    for (let j = 0; j < 256; j++) d.copyWithin(((j + 256) * W + 512) * 4, (j * W + 512) * 4, (j * W + 1024) * 4);
   }
   // relieve: normales desde las alturas (cada región se repite sobre sí misma)
   const nd = new Uint8Array(W * N * 4), regiones = [[0, 128, 0, 512], [128, 128, 0, 512], [512, 256, 0, 256], [768, 256, 0, 256]];
@@ -713,6 +724,7 @@ function atlasCalcos() {
     const nx = -(A(i + 1, j) - A(i - 1, j)) * 2.2, ny = -(A(i, j + 1) - A(i, j - 1)) * 2.2, l = Math.hypot(nx, ny, 1), k = ((y0 + j) * W + x0 + i) * 4;
     nd[k] = (nx / l * 0.5 + 0.5) * 255; nd[k + 1] = (ny / l * 0.5 + 0.5) * 255; nd[k + 2] = (1 / l * 0.5 + 0.5) * 255;
   }
+  for (let j = 0; j < 256; j++) nd.copyWithin(((j + 256) * W + 512) * 4, (j * W + 512) * 4, (j * W + 1024) * 4);
   const tex = new THREE.DataTexture(d, W, N, THREE.RGBAFormat);
   tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true;
@@ -1347,7 +1359,7 @@ export function crearEntorno(ctx) {
   // para quien camina por un sendero solo cuentan su estación de destino, los suelos y los miradores
   const enZonaRuta = (x, z, id, m = 0) => zonas.some((q) => (!q.id || q.id === id) && dentroZona(q, x, z, m));
   const distSendero = (x, z) => {
-    let d = Math.hypot(x, z) - 7.2;
+    let d = Math.hypot(x, z) - 9.5;
     for (const s of SENDEROS) {
       const t = clamp(x * s.ux + z * s.uz, s.s0, s.s1);
       d = Math.min(d, Math.hypot(x - s.ux * t, z - s.uz * t) - 1.2);
@@ -1857,7 +1869,7 @@ export function crearEntorno(ctx) {
     g.textAlign = 'left'; g.fillStyle = '#163d6b';
     textoAjustado(g, 'DeriVR: veintitrés problemas de Cálculo', 40, 178, 940, 46, 800);
     g.fillStyle = '#3d4a5a'; textoAjustado(g, 'Optimización y razón de cambio en una variable', 40, 228, 940, 34, 600);
-    const filas = [['Estaciones', '11'], ['Superficie del terreno', '2,8 ha'], ['Plazo de ejecución', '18 semanas'], ['Inicio de faenas', 'marzo de 2026'], ['Horario', 'lunes a viernes, 8:00 a 18:00']];
+    const filas = [['Estaciones', String(LAYOUT.length)], ['Superficie del terreno', '3,0 ha'], ['Plazo de ejecución', '540 días'], ['Inicio de faenas', 'marzo de 2026'], ['Horario', 'lunes a viernes, 8:00 a 18:00']];
     filas.forEach(([a, b], i) => {
       const y = 300 + i * 58;
       g.fillStyle = '#6a7380'; textoAjustado(g, a, 40, y, 330, 28, 600);
@@ -1955,6 +1967,21 @@ export function crearEntorno(ctx) {
       }
       return curva;
     };
+    // calzada de tierra: la textura se repite en metros a lo ancho y a lo largo (en una franja de una sola pieza las piedras
+    // salen estiradas de lado a lado) y el borde se deshace en el pasto
+    const calzada = (pts, ancho, reg, color, { tam = 2.6, y = 0.06, paso = 0.8 } = {}) => {
+      const curva = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z)), false, 'centripetal');
+      const L = curva.getLength(), n = Math.ceil(L / paso), nc = Math.ceil(ancho / 0.6), q = curva.getSpacedPoints(n), base = c.n, sem = rnd() * 50;
+      for (let i = 0; i <= n; i++) {
+        const p = q[i], t = q[Math.min(n, i + 1)].clone().sub(q[Math.max(0, i - 1)]).normalize(), s = (L * i) / n, fade = clamp(Math.min(s, L - s) / 4, 0, 1);
+        for (let j = 0; j <= nc; j++) {
+          const lat = (j / nc - 0.5) * ancho, x = p.x - t.z * lat, z = p.z + t.x * lat;
+          const ns = ruido.noise(x * 0.5 + sem, 2.1, z * 0.5) * 0.7 + ruido.noise(x * 1.7, 5.3 + sem, z * 1.7) * 0.3;
+          c.v(V(x, sueloH(x, z) + y, z), EJE_Y, lat / tam, s / tam, [color[0], color[1], color[2], color[3] * fade * sstep(0, 0.95, ancho / 2 - Math.abs(lat) + ns * 0.55 * sstep(0, 0.4, ancho / 2 - Math.abs(lat)))], reg);
+        }
+      }
+      for (let i = 0; i < n; i++) for (let j = 0; j < nc; j++) { const a = base + i * (nc + 1) + j; c.I.push(a, a + 1, a + nc + 1, a + 1, a + nc + 2, a + nc + 1); }
+    };
     const huellas = (pts, sep = 1.85, sigue = false) => {
       const curva = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z)), false, 'centripetal');
       const q = curva.getSpacedPoints(Math.ceil(curva.getLength() / 2));
@@ -2005,18 +2032,18 @@ export function crearEntorno(ctx) {
     // bordes de los senderos y de la plaza: tierra pisada que funde la grava y el hormigón con el pasto
     for (const s of SENDEROS) for (const lado of [-1, 1]) {
       const pts = [];
-      for (let dd = 6.4; dd <= s.s1 - 0.4; dd += 1.6) { const off = 1.22 + ruido.noise(dd * 0.3, lado * 2.3, s.L * 0.1) * 0.2; pts.push([s.ux * dd - s.uz * off * lado, s.uz * dd + s.ux * off * lado]); }
+      for (let dd = 6.4; dd <= s.s1 - 0.4; dd += 1.6) { const off = 1.22 + ruido.noise(dd * 0.3, lado * 2.3, s.L * 0.1) * 0.2; const x = s.ux * dd - s.uz * off * lado, z = s.uz * dd + s.ux * off * lado; if (dd > 9.4 && !SENDEROS.some((o) => o !== s && x * o.ux + z * o.uz > 0 && Math.abs(x * o.uz - z * o.ux) < 1.2 && Math.hypot(x, z) < o.s1)) pts.push([x, z]); else pts.length = 0; }
       if (pts.length > 3) franja(pts, 0.95, RC.camino, [0.82, 0.77, 0.7, 0.6], { tam: 3, y: 0.034, paso: 1.1 });
     }
     {
       const pts = [];
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, r = 7.3 + ruido.noise(Math.cos(a) * 1.5, 0.5, Math.sin(a) * 1.5) * 0.25; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, r = 9.4 + ruido.noise(Math.cos(a) * 1.5, 0.5, Math.sin(a) * 1.5) * 0.3; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
       franja(pts, 1.2, RC.camino, [0.8, 0.75, 0.68, 0.55], { tam: 3, y: 0.036, cerrada: true });
     }
     // camino de tierra desde el portón a la carretera, con huellas
     const pA = [(CERCO[8][0] + CERCO[9][0]) / 2, (CERCO[8][1] + CERCO[9][1]) / 2];
     const acceso = [[pA[0] - 3, pA[1] - 4], pA, [pA[0] + 10, pA[1] + 13], [pA[0] + 21, pA[1] + 24], [116, 103]];
-    franja(acceso, 5.2, RC.camino, [1, 1, 1, 1], { tam: 4, y: 0.06, sigue: true });
+    calzada(acceso, 5.6, RC.tierra, [0.97, 0.94, 0.9, 0.96]);
     huellas(acceso, 1.85, true);
     // huellas dentro de la obra: del portón a la faena y al acopio sur
     const aFaena = [[pA[0] + 2, pA[1] + 2], pA, [86, 54], [78, 43], [66, 43], [58, 47]];

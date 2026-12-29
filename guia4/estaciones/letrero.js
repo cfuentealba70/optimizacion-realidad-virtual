@@ -70,7 +70,7 @@ export default {
       picto(1520, 640, () => { x.moveTo(-36, -44); x.lineTo(-14, -44); x.lineTo(0, -20); x.lineTo(14, -44); x.lineTo(36, -44); x.lineTo(40, 46); x.lineTo(-40, 46); x.closePath(); });
       picto(1720, 640, () => { x.moveTo(-26, -48); x.lineTo(10, -48); x.lineTo(10, 14); x.lineTo(46, 22); x.lineTo(46, 44); x.lineTo(-26, 44); x.closePath(); });
       x.fillStyle = '#33404c'; x.font = kit.font(44, 600); x.textAlign = 'center';
-      x.fillText('Uso obligatorio de casco, chaleco y calzado de seguridad', 1520, 790);
+      x.fillText('Uso obligatorio de casco,', 1520, 768); x.fillText('chaleco y calzado de seguridad', 1520, 824);
       x.textAlign = 'left';
       x.fillStyle = '#163d6b'; x.fillRect(0, 880, 2048, 144);
       x.fillStyle = '#ffffff'; x.font = kit.font(54, 700); x.fillText('DeriVR · problemas de Cálculo en una variable', 70, 952);
@@ -107,8 +107,8 @@ export default {
     const arco = new THREE.Mesh(arcoGeo, basic(0x6fe3a2, { side: THREE.DoubleSide })); arco.frustumCulled = false; g.add(arco);
     const et = (t, c, fg = '#08202c', alto = 0.42) => { const l = kit.etiqueta(t, alto, { bg: c, color: fg }); g.add(l); return l; };
     const lx = et('x', '#ffb347', '#1a1206'), lt = et('θ', '#6fe3a2', '#0b201b', 0.4);
-    const la = et('2,4 m sobre los ojos', 'rgba(12,20,32,0.86)', '#ffffff', 0.32); la.position.set(-3.6, (M.ojo + Y0) / 2 + 0.6, 0.2);
-    const lb = et('letrero de 3 m', 'rgba(12,20,32,0.86)', '#ffffff', 0.32); lb.position.set(-3.7, (Y0 + Y1) / 2, 0.2);
+    const la = et('2,4 m sobre los ojos', 'rgba(12,20,32,0.86)', '#ffffff', 0.32); la.position.set(-4.75, 2.15, 0.2);
+    const lb = et('letrero de 3 m', 'rgba(12,20,32,0.86)', '#ffffff', 0.32); lb.position.set(-4.4, (Y0 + Y1) / 2, 0.2);
     const cotas = [];
     for (const [y0, y1, c] of [[M.ojo, Y0, 0xffd34d], [Y0, Y1, 0xff6b6b]]) { const b = kit.barra([-3.15, y0, 0.15], [-3.15, y1, 0.15], 0.025, basic(c)); b.castShadow = false; g.add(b); cotas.push(b); }
     const nivelOjo = kit.barra([-3.15, M.ojo, 0.15], [XP, M.ojo, 0.15], 0.008, basic(0xdfe6ec, { transparent: true, opacity: 0.6 })); nivelOjo.castShadow = false; g.add(nivelOjo);

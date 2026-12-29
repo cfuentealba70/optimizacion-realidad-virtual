@@ -34,7 +34,7 @@ export default {
 ## Convenciones
 
 - Unidades del mundo: metros, y hacia arriba. El suelo del mundo ya existe en y = 0 (plano dentro de la obra). No crees suelo propio salvo un parche (tierra, grava, losa) con `polygonOffset` para que no parpadee.
-- La persona en VR mira la estación desde `vista.vr.pos`, normalmente en +z local, hacia -z. Coloca el panel de control a unos 1,3 m de ese punto, adelante a la izquierda, a 1,38 m de altura y girado hacia la persona (`rotation.y ≈ 0.5`). Coloca el gráfico adelante a la derecha, a 1,05 m de altura, girado `≈ -0.42`. Mira cómo lo hace `cisterna.js`.
+- La persona en VR mira la estación desde `vista.vr.pos`, normalmente en +z local, hacia -z. Coloca el panel de control a unos 1,3 m de ese punto, adelante a la izquierda, a 1,38 m de altura y girado hacia la persona (`rotation.y ≈ 0.5`). Coloca el gráfico adelante a la derecha, a 1,05 m de altura, girado `≈ -0.42`. Mira cómo lo hace `cisterna.js`. En las gafas el mundo reubica panel y gráfico a los costados de ese punto; `laminaVR: { angulo, altura, distancia }` lo ajusta. `altura` se mide desde el suelo donde está la persona: si `vista.vr.pos[1]` la sube a una plataforma, no hay que sumarla otra vez. Ningún rótulo debe quedar detrás de los tableros: `__g4.solapes(id, { vr: true })` los lista.
 - Agrega una persona de referencia de 1,75 m cuando ayude a leer la escala.
 - Todo el texto va en español de Chile, sobrio, con coma decimal (`kit.num(v, d)`) y pesos con punto de miles (`kit.pesos(v)`).
 - No modifiques archivos compartidos (`kit.js`, `world.js`, `src/common/*`, `src/math/*`, `css/*`). Si te falta algo, resuélvelo dentro de tu archivo de estación.

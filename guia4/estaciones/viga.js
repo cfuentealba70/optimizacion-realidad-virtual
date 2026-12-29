@@ -127,7 +127,7 @@ export default {
     // ------------------------------------------------------------ personas
     const operador = kit.persona({ avatar: 'Construction_Male_05', preset: 'operador', semilla: 12, padre: g, x: 1.2, z: -0.95, ry: -PI / 2 - 0.15, audifonos: true, lentes: true });
     operador.posar('reposo').transicion(0.01);
-    const forestal = kit.persona({ avatar: 'Male_Adult_12', preset: 'capataz', semilla: 63, padre: g, x: -1.35, z: 2.85, ry: 2.35 });
+    const forestal = kit.persona({ avatar: 'Male_Adult_12', preset: 'capataz', semilla: 63, padre: g, x: -1.75, z: 0.95, ry: 1.25 });
     forestal.posar('tableta').transicion(0.01);
     kit.tableta(forestal, { padre: g });
     const ojoCara = new THREE.Object3D(); ojoCara.position.set(0, CY, ZC); g.add(ojoCara);
@@ -224,7 +224,7 @@ export default {
       radioSombra: 9,
       alturaCartel: 3.4,
       laminaVR: { angulo: 52 },
-      vista: { escritorio: { camara: [1.35, 1.55, 4.4], objetivo: [0.15, 0.82, 1.5] }, vr: { pos: [0.45, 0, 3.75], yaw: 0 } },
+      vista: { escritorio: { camara: [1.35, 1.55, 4.4], objetivo: [0.15, 0.82, 1.5] }, vr: { pos: [0.2, 0, 3.9], yaw: 0 } },
       dom: [
         { tipo: 'rango', etiqueta: 'b', min: 4, max: 38, paso: 0.1, get: () => s.b, set: (v) => fijarB(v), formato: (v) => `${kit.num(v, 1)} cm` },
         { tipo: 'boton', etiqueta: 'Ir al óptimo', accion: opt },

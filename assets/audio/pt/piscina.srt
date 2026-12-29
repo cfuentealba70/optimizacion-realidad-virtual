@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:03,534
+Esta é a piscina onde se lavam os caminhões betoneira.
+
+2
+00:00:03,484 --> 00:00:13,377
+Ela mede três metros de largura e seu fundo é uma rampa que desce um metro e meio em nove metros de comprimento; por ali entra a minicarregadeira para tirar o lodo.
+
+3
+00:00:13,377 --> 00:00:17,686
+Uma mangueira a enche a zero vírgula dezoito metros cúbicos por minuto.
+
+4
+00:00:17,686 --> 00:00:23,656
+À medida que a água sobe, sua margem também avança pela rampa, e o espelho de água aumenta.
+
+5
+00:00:23,656 --> 00:00:32,712
+O problema pergunta com que rapidez sobe a água quando tem meio metro de profundidade junto à parede do fundo, e com que rapidez avança a margem.
+
+6
+00:00:32,712 --> 00:00:35,292
+Reproduza o enchimento ou mova o tempo.
+
+7
+00:00:35,292 --> 00:00:44,614
+Com Ir para agá igual a zero vírgula cinco metros você chega ao instante do problema, e com Revelar resposta você confere seus resultados.
+

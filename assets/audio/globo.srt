@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:07,948
+En la estación meteorológica de la obra se infla un globo sonda con helio, que entra a dos mil centímetros cúbicos por segundo.
+
+2
+00:00:07,898 --> 00:00:15,505
+El volumen crece siempre al mismo ritmo, pero el radio no: mientras más grande es el globo, más lento crece.
+
+3
+00:00:15,505 --> 00:00:24,906
+El problema pregunta con qué rapidez crece el radio cuando mide cincuenta centímetros, y con qué rapidez crece la superficie del globo en ese instante.
+
+4
+00:00:24,906 --> 00:00:31,156
+Reproduce el inflado o mueve el tiempo, y mira cómo se aplana la curva del radio en el gráfico.
+
+5
+00:00:31,156 --> 00:00:39,242
+Con Ir a erre igual a cincuenta centímetros llegas al instante del problema, y con Revelar respuesta compruebas tus resultados.
+

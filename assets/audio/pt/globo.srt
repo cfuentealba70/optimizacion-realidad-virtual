@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:08,148
+Na estação meteorológica da obra infla-se um balão meteorológico com hélio, que entra a dois mil centímetros cúbicos por segundo.
+
+2
+00:00:08,098 --> 00:00:14,574
+O volume cresce sempre no mesmo ritmo, mas o raio não: quanto maior o balão, mais devagar ele cresce.
+
+3
+00:00:14,574 --> 00:00:23,750
+O problema pergunta com que rapidez cresce o raio quando mede cinquenta centímetros, e com que rapidez cresce a superfície do balão nesse instante.
+
+4
+00:00:23,750 --> 00:00:29,441
+Reproduza o enchimento ou mova o tempo, e veja como a curva do raio se achata no gráfico.
+
+5
+00:00:29,441 --> 00:00:38,630
+Com Ir para erre igual a cinquenta centímetros você chega ao instante do problema, e com Revelar resposta você confere seus resultados.
+

@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:05,834
+Diante do edifício em estrutura, uma plataforma tesoura eleva um instalador de janelas.
+
+2
+00:00:05,784 --> 00:00:12,859
+Ela tem quatro lances, e cada lance é como a escada que escorrega: dois braços cruzados de dois metros e meio.
+
+3
+00:00:12,859 --> 00:00:19,494
+O cilindro hidráulico aproxima os pinos de baixo a seis centímetros por segundo, e cada lance se levanta.
+
+4
+00:00:19,494 --> 00:00:23,057
+A plataforma sobe quatro vezes o que sobe um lance.
+
+5
+00:00:23,057 --> 00:00:30,877
+O problema pergunta com que rapidez sobe a plataforma quando os pinos estão a dois metros, e a que altura ela está nesse momento.
+
+6
+00:00:30,877 --> 00:00:33,484
+Reproduza a subida ou mova o tempo.
+
+7
+00:00:33,484 --> 00:00:42,074
+Com Ir para xis igual a dois metros você chega ao instante do problema, e com Revelar resposta você confere seus resultados.
+

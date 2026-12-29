@@ -39,6 +39,18 @@ triángulos), derivada del mismo modelo.
   picke_dirty_01.glb             «Picke Dirty 01»               https://polyhaven.com/a/picke_dirty_01
   life_jacket.glb                «Life Jacket»                  https://polyhaven.com/a/life_jacket
   metal_trash_can.glb            «Metal Trash Can»              https://polyhaven.com/a/metal_trash_can
+  hanging_industrial_lamp.glb    «Hanging Industrial Lamp»      https://polyhaven.com/a/hanging_industrial_lamp
+  dead_tree_trunk.glb            «Dead Tree Trunk»              https://polyhaven.com/a/dead_tree_trunk
+  dead_tree_trunk_02.glb         «Dead Tree Trunk 02»           https://polyhaven.com/a/dead_tree_trunk_02
+  tree_stump_01.glb              «Tree Stump 01»                https://polyhaven.com/a/tree_stump_01
+  handsaw_wood.glb               «Handsaw Wood»                 https://polyhaven.com/a/handsaw_wood
+  wooden_axe.glb                 «Wooden Axe»                   https://polyhaven.com/a/wooden_axe
+  garden_hose_wall_mounted_01.glb«Garden Hose Wall Mounted 01»  https://polyhaven.com/a/garden_hose_wall_mounted_01
+  worn_metal_rack.glb            «Worn Metal Rack»              https://polyhaven.com/a/worn_metal_rack
+  ladder_sectioned_01.glb        «Ladder Sectioned 01»          https://polyhaven.com/a/ladder_sectioned_01
+  flood_lights.glb               «Flood Lights»                 https://polyhaven.com/a/flood_lights
+  security_light.glb             «Security Light»               https://polyhaven.com/a/security_light
+  binoculars.glb                 «Binoculars»                   https://polyhaven.com/a/binoculars
   cement_bag_pila.glb            el mismo «Cement Bag» con menos triángulos, para los sacos apilados en pallets
 
 Licencia CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:08,640
+Junto à fila de contêineres do almoxarifado é preciso cercar um pátio retangular para guardar materiais, com vinte e quatro metros de tela.
+
+2
+00:00:08,590 --> 00:00:14,308
+Os contêineres fazem o quarto lado, então a tela cobre dois lados de fundo e uma frente.
+
+3
+00:00:14,308 --> 00:00:18,045
+Um pátio muito estreito ou muito fundo encerra pouca área.
+
+4
+00:00:18,045 --> 00:00:28,058
+Arraste a esfera laranja do canto da cerca, ou use o controle deslizante ou o gráfico, e observe como mudam a frente e a área, e quantos paletes cabem.
+
+5
+00:00:28,058 --> 00:00:35,305
+Com Ir ao ótimo você chega ao pátio de maior área, e com Revelar solução você confere seu resultado.
+

@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:08,534
+Next to the row of warehouse containers, a rectangular yard for storing materials must be fenced with twenty-four meters of mesh.
+
+2
+00:00:08,484 --> 00:00:14,707
+The containers act as the fourth side, so the fence covers two depth sides and one front.
+
+3
+00:00:14,707 --> 00:00:18,882
+A very narrow or very deep yard encloses little area.
+
+4
+00:00:18,882 --> 00:00:28,603
+Drag the orange sphere at the corner of the fence, or use the slider or the graph, and watch how the front and the area change, and how many pallets fit.
+
+5
+00:00:28,603 --> 00:00:35,265
+With Go to optimum you reach the yard with the greatest area, and with Reveal solution you check your result.
+

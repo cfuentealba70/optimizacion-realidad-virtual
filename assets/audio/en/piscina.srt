@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:03,733
+This is the pit where the mixer trucks are washed out.
+
+2
+00:00:03,683 --> 00:00:14,002
+It is three meters wide and its bottom is a ramp that drops one and a half meters over nine meters of length; the skid steer loader drives in there to remove the sludge.
+
+3
+00:00:14,002 --> 00:00:18,537
+A hose fills it at zero point one eight cubic meters per minute.
+
+4
+00:00:18,537 --> 00:00:24,348
+As the water rises, its edge also moves up the ramp, and the water surface grows.
+
+5
+00:00:24,348 --> 00:00:32,180
+The problem asks how fast the water rises when it is half a meter deep at the far wall, and how fast the waterline moves.
+
+6
+00:00:32,180 --> 00:00:34,920
+Play the filling or move the time.
+
+7
+00:00:34,920 --> 00:00:42,819
+With Go to h equals zero point five meters you reach the instant of the problem, and with Reveal answer you check your results.
+

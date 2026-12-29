@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:08,653
+En el taller de la faena se fabrica un estanque cilíndrico cerrado de mil litros para el agua potable, con plancha de acero inoxidable.
+
+2
+00:00:08,603 --> 00:00:14,148
+El volumen está fijo, así que al elegir el radio la altura queda determinada.
+
+3
+00:00:14,148 --> 00:00:20,730
+Un estanque angosto necesita un manto muy alto, y uno ancho y bajo gasta mucho en las tapas.
+
+4
+00:00:20,730 --> 00:00:26,821
+Sobre los durmientes ves la plancha que se corta: el manto desplegado y las dos tapas.
+
+5
+00:00:26,821 --> 00:00:34,002
+Mueve el radio con el deslizador o con el gráfico, y observa cómo cambian la altura, la plancha y el costo.
+
+6
+00:00:34,002 --> 00:00:40,944
+Con Ir al óptimo llegas al estanque que usa menos material, y con Revelar solución compruebas tu resultado.
+

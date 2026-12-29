@@ -25,13 +25,13 @@ Un problema entra al mundo cuando su contexto se puede ver y manipular a escala 
 | Ejemplo 8 | Cono de grava desde una correa | **Estación «Cono de grava»** |
 | Ejercicio 2.1 | Plato que se dilata en un horno | Fuera: el cambio del radio (0,01 cm/min) es invisible |
 | Ejercicio 2.2 | Escalera que resbala | **Estación «Escalera que resbala»** |
-| Ejercicio 2.3 | Bola de nieve que se derrite | Fuera: el cambio del radio es imperceptible |
+| Ejercicio 2.3 | Bola de nieve que se derrite | Fuera: el cambio del radio es imperceptible. Su modelo vuelve en el complementario 10, con un globo que crece a la vista |
 | Ejercicio 2.4 | Depósito cónico que se llena | **Estación «Depósito cónico»** |
 | Ejercicio 2.5 | Dos autos hacia un cruce | **Estación «Dos autos hacia el cruce»** |
 
 ## Problemas complementarios
 
-Cuatro estaciones más proponen problemas que no están en la guía. Cada uno ocurre en otra faena de la misma obra y retoma un modelo que ya se trabajó en una estación, de modo que el paso de un problema a otro se vea en el terreno.
+Doce estaciones más proponen problemas que no están en la guía. Cada uno ocurre en otra faena de la misma obra y retoma un modelo que ya se trabajó en una estación, de modo que el paso de un problema a otro se vea en el terreno.
 
 | Problema | Contexto | Vínculo |
 |---|---|---|
@@ -39,6 +39,14 @@ Cuatro estaciones más proponen problemas que no están en la guía. Cada uno oc
 | Complementario 2 | **Escalera sobre el muro**: la escalera más corta que pasa sobre un muro y llega a la fachada | Ejercicio 2.2: la misma escalera apoyada en una casa, ahora como problema de optimización |
 | Complementario 3 | **Balde con roldana**: un obrero se aleja con la cuerda y el balde sube | Ejercicios 1.6 y 2.2: un triángulo rectángulo cuyo cateto horizontal crece |
 | Complementario 4 | **Dron y estación total**: un dron sube en vertical y el anteojo lo sigue | Ejemplos 6 y 7 y Ejercicio 2.2: una distancia y un ángulo que cambian a la vez |
+| Complementario 5 | **Estanque de menor material**: estanque cilíndrico cerrado de 1.000 L de acero inoxidable | Ejemplos 3 y 4: el volumen está fijo y se minimiza el material, como en la cisterna |
+| Complementario 6 | **Viga más resistente**: la viga rectangular que se saca de un tronco de 40 cm | Ejemplo 4 y Ejercicio 1.5: un producto que se maximiza con una restricción |
+| Complementario 7 | **Patio de acopio cercado**: 24 m de malla y los contenedores como cuarto lado | Ejemplos 3 y 4: una restricción de largo y un área que se maximiza |
+| Complementario 8 | **Mejor vista del letrero**: a qué distancia del pie se ve mayor el letrero de la obra | Ejercicio 1.6 y complementario 4: un ángulo de visión, ahora para maximizarlo |
+| Complementario 9 | **Sombra bajo el foco**: un obrero se aleja del foco del galpón y su sombra se alarga | Ejercicio 2.2 y Ejemplo 8: triángulos semejantes que cambian con el tiempo |
+| Complementario 10 | **Globo sonda**: un globo meteorológico se infla con helio | Ejercicio 2.3 y Ejemplo 6: el modelo de la bola de nieve, con un radio que crece a la vista |
+| Complementario 11 | **Piscina de lavado**: la piscina de los mixer, con fondo en rampa, se llena con una manguera | Ejercicio 2.4 y complementario 1: un recipiente cuya forma cambia con la altura |
+| Complementario 12 | **Plataforma de tijera**: cuatro tramos de tijera suben a un instalador de ventanas | Ejercicio 2.2: la escalera que resbala, repetida cuatro veces |
 
 En las estaciones de razón de cambio la derivada que pide el enunciado queda oculta hasta activar «Revelar respuesta», igual que en las de la guía.
 
@@ -73,6 +81,22 @@ En las estaciones de razón de cambio la derivada que pide el enunciado queda oc
 **Balde con roldana (complementario 3).** La roldana está a 7 m y el obrero toma la cuerda a 1 m del suelo, 6 m más abajo. Si se aleja x m de la vertical, el tramo inclinado mide ℓ = √(x² + 36) y el balde está a y = ℓ − 6 m del suelo. Con dx/dt = 0,5 m/s: dy/dt = dℓ/dt = (x/ℓ)·dx/dt. En x = 4,5 m, ℓ = 7,5 m, y = 1,5 m y el balde sube a 0,3 m/s. La cuerda forma con la vertical el ángulo θ = arctan(x/6), que crece a dθ/dt = 6/(36 + x²)·dx/dt = 4/75 ≈ 0,053 rad/s.
 
 **Dron y estación total (complementario 4).** El dron despega a 20 m de la estación y sube a 2 m/s; el anteojo está a 1,5 m del suelo, así que el desnivel es y = z − 1,5 y la distancia es s = √(400 + y²). ds/dt = (y/s)·dz/dt y dθ/dt = 20/(400 + y²)·dz/dt. Cuando el dron está a z = 16,5 m, y = 15 m, s = 25 m, ds/dt = 1,2 m/s y el anteojo gira a 0,064 rad/s.
+
+**Estanque de menor material (complementario 5).** Con V = πr²h = 1 m³, la plancha mide A(r) = 2πr² + 2/r para r > 0. A′(r) = 4πr − 2/r² se anula en r = ∛(1/(2π)) ≈ 0,542 m, con h = 2r ≈ 1,084 m (la altura igual al diámetro) y A ≈ 5,54 m², unos $249.000 a $45.000 el m².
+
+**Viga más resistente (complementario 6).** De un tronco de 40 cm se saca una viga b × h con b² + h² = 40². La resistencia es proporcional a W = b·h²/6, así que W(b) = b(1.600 − b²)/6 para 0 < b < 40. W′(b) = (1.600 − 3b²)/6 se anula en b = 40/√3 ≈ 23,1 cm, con h ≈ 32,7 cm (h/b = √2) y W ≈ 4.106 cm³. La sección cuadrada tiene más área, pero resiste un 8 % menos.
+
+**Patio de acopio (complementario 7).** Con 24 m de malla y los contenedores como cuarto lado, 2x + y = 24 y A(x) = x(24 − 2x) para 0 < x < 12. A′(x) = 24 − 4x se anula en x = 6 m, con y = 12 m y A = 72 m².
+
+**Mejor vista del letrero (complementario 8).** El letrero va de 4 a 7 m y los ojos están a 1,6 m, así que sus bordes quedan 2,4 m y 5,4 m sobre ellos. A x m del pie, θ(x) = arctan(5,4/x) − arctan(2,4/x). θ′(x) = 2,4/(x² + 5,76) − 5,4/(x² + 29,16) se anula en x = √(2,4·5,4) = 3,6 m, donde tan θ = 5/12 y θ ≈ 22,6°.
+
+**Sombra bajo el foco (complementario 9).** El foco está a 6 m y el obrero mide 1,8 m. Por triángulos semejantes s/1,8 = (x + s)/6, así que s = 3x/7. Con dx/dt = 1,4 m/s: ds/dt = 0,6 m/s y la punta de la sombra avanza a (10/7)·1,4 = 2 m/s, sin importar dónde esté el obrero.
+
+**Globo sonda (complementario 10).** V = (4/3)πr³ y dV/dt = 4πr²·dr/dt = 2.000 cm³/s. Con r = 50 cm, dr/dt = 1/(5π) ≈ 0,064 cm/s, y la superficie S = 4πr² crece a dS/dt = 8πr·dr/dt = 80 cm²/s.
+
+**Piscina de lavado (complementario 11).** El fondo baja 1,5 m en 9 m, así que con profundidad h junto al muro el agua cubre x = 6h m de rampa y V = ½·x·h·3 = 9h². Con dV/dt = 0,18 m³/min: 18h·dh/dt = 0,18. En h = 0,5 m, dh/dt = 0,02 m/min (2 cm/min) y la orilla avanza a dx/dt = 6·dh/dt = 12 cm/min. La escena pone la piscina dentro de un terraplén, porque el suelo del mundo es un plano sin excavaciones.
+
+**Plataforma de tijera (complementario 12).** Cada tramo es una escalera de 2,5 m: x² + h² = 6,25 y la plataforma está a H = 4h. Con dx/dt = −0,06 m/s y x = 2 m: h = 1,5 m, H = 6 m, dh/dt = −(x/h)·dx/dt = 0,08 m/s y dH/dt = 0,32 m/s.
 
 ## Tableros y escena
 

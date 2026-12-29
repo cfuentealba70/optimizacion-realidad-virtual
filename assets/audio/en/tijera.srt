@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:05,621
+In front of the building under construction, a scissor lift raises a window installer.
+
+2
+00:00:05,571 --> 00:00:13,098
+It has four stages, and each stage is like the sliding ladder: two crossed arms two and a half meters long.
+
+3
+00:00:13,098 --> 00:00:20,704
+The hydraulic cylinder brings the lower pins closer at six centimeters per second, and each stage rises.
+
+4
+00:00:20,704 --> 00:00:24,933
+The platform rises four times as much as one stage.
+
+5
+00:00:24,933 --> 00:00:32,367
+The problem asks how fast the platform rises when the pins are two meters apart, and how high it is at that moment.
+
+6
+00:00:32,367 --> 00:00:35,000
+Play the lift or move the time.
+
+7
+00:00:35,000 --> 00:00:42,074
+With Go to x equals two meters you reach the instant of the problem, and with Reveal answer you check your results.
+

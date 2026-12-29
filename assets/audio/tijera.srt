@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:06,592
+Frente al edificio en obra gruesa, una plataforma de tijera sube a un instalador de ventanas.
+
+2
+00:00:06,542 --> 00:00:14,242
+Tiene cuatro tramos, y cada tramo es como la escalera que resbala: dos brazos de dos metros y medio cruzados.
+
+3
+00:00:14,242 --> 00:00:21,409
+El cilindro hidráulico acerca los pasadores de abajo a seis centímetros por segundo, y cada tramo se levanta.
+
+4
+00:00:21,409 --> 00:00:25,292
+La plataforma sube cuatro veces lo que sube un tramo.
+
+5
+00:00:25,292 --> 00:00:33,390
+El problema pregunta con qué rapidez sube la plataforma cuando los pasadores están a dos metros, y a qué altura va en ese momento.
+
+6
+00:00:33,390 --> 00:00:36,569
+Reproduce la subida o mueve el tiempo.
+
+7
+00:00:36,569 --> 00:00:44,069
+Con Ir a equis igual a dos metros llegas al instante del problema, y con Revelar respuesta compruebas tus resultados.
+

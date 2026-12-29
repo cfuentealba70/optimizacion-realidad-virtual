@@ -1,6 +1,7 @@
 # Objetos escaneados para la obra (Poly Haven, CC0).
 #
 #   python tools/objetos/preparar.py <carpeta de descargas> [assets/objetos] [gltfpack]
+#   OBJETOS=nombre1,nombre2 python tools/objetos/preparar.py …   (solo esos objetos)
 #
 # Descarga de Poly Haven el modelo glTF a 1k de cada objeto de LISTA (si aún no está en la carpeta de descargas) y lo
 # empaqueta en un solo archivo .glb con sus texturas reducidas y en JPEG: color, relieve y el mapa combinado de oclusión,
@@ -15,6 +16,7 @@
 # mallas que pasan del tope. El tercer argumento es el ejecutable o el cli.js de gltfpack (por ejemplo, el de
 # `npm install gltfpack`); sin él se busca `gltfpack` en la ruta y, si no está, los archivos quedan con la malla completa.
 import io
+import os
 import json
 import shutil
 import struct
@@ -30,7 +32,9 @@ LISTA = ['wooden_picnic_table', 'Barrel_01', 'barrel_03', 'old_tyre', 'wooden_cr
          'plastic_crate_02', 'propane_tank', 'cardboard_box_01', 'sledgehammer_01', 'trashbag', 'painted_wooden_bench',
          'cement_bag', 'concrete_road_barrier_02', 'old_military_compressor', 'industrial_storage_cart',
          'portable_welding_cart', 'lifebuoy', 'Drill_01', 'utility_box_01', 'utility_box_02', 'tool_cart',
-         'rusted_spade_01', 'picke_dirty_01', 'life_jacket', 'metal_trash_can']
+         'rusted_spade_01', 'picke_dirty_01', 'life_jacket', 'metal_trash_can',
+         'hanging_industrial_lamp', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'handsaw_wood', 'wooden_axe',
+         'garden_hose_wall_mounted_01', 'worn_metal_rack', 'ladder_sectioned_01', 'flood_lights', 'security_light', 'binoculars']
 VARIANTES = (('', 512, 6000), ('.ligero', 256, 1500))   # sufijo, lado de las texturas y tope de triángulos
 # Objetos de tubos y piezas finas, que con el tope liviano se deforman: llevan uno propio
 TOPES_LIVIANOS = {'portable_generator': 3600, 'hand_truck': 2400}
@@ -125,7 +129,11 @@ def main():
     gltfpack = sys.argv[3] if len(sys.argv) > 3 else shutil.which('gltfpack')
     salida.mkdir(parents=True, exist_ok=True)
     sys.stdout.reconfigure(encoding='utf-8')
+    # OBJETOS=a,b,c en el entorno prepara solo esos (los demás quedan como están)
+    solo = {n.strip() for n in os.environ.get('OBJETOS', '').split(',') if n.strip()}
     for nombre in LISTA:
+        if solo and nombre not in solo:
+            continue
         gltf = descargar(nombre, carpeta)
         for sufijo, lado, tope in VARIANTES:
             if sufijo:

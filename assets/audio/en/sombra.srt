@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:04,611
+In the warehouse shed, a lamp hangs six meters above the floor.
+
+2
+00:00:04,561 --> 00:00:13,882
+A worker one point eight meters tall walks away from the point below the lamp at one point four meters per second, and his shadow lengthens on the floor.
+
+3
+00:00:13,882 --> 00:00:19,627
+The yellow line goes from the lamp to the tip of the shadow, passing over the head of the worker.
+
+4
+00:00:19,627 --> 00:00:24,893
+The problem asks how fast the shadow lengthens and how fast its tip moves.
+
+5
+00:00:24,893 --> 00:00:31,648
+Play the walk or move the time, and turn on Similar triangles to see the relation between the measurements.
+
+6
+00:00:31,648 --> 00:00:38,789
+With Go to x equals seven meters you reach the instant of the problem, and with Reveal answer you check your results.
+

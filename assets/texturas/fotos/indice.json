@@ -1,0 +1,64 @@
+{
+ "pine_bark": {
+  "metros": [
+   2.0,
+   2.0
+  ],
+  "media": "#675340",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ },
+ "corrugated_iron_02": {
+  "metros": [
+   2.7,
+   2.7
+  ],
+  "media": "#595851",
+  "autores": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ]
+ },
+ "container_side": {
+  "metros": [
+   1.94,
+   1.94
+  ],
+  "media": "#5d8851",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ },
+ "plywood": {
+  "metros": [
+   0.5,
+   0.5
+  ],
+  "media": "#7e6140",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "brushed_concrete": {
+  "metros": [
+   2.5,
+   2.5
+  ],
+  "media": "#6a6358",
+  "autores": [
+   "Dario Barresi",
+   "Dimitrios Savva"
+  ]
+ },
+ "raw_plank_wall": {
+  "metros": [
+   1.87,
+   1.87
+  ],
+  "media": "#a58156",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ }
+}

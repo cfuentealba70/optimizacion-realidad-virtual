@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:07,882
+Na oficina da obra fabrica-se um tanque cilíndrico fechado de mil litros para água potável, com chapa de aço inoxidável.
+
+2
+00:00:07,832 --> 00:00:12,659
+O volume é fixo, então ao escolher o raio a altura fica determinada.
+
+3
+00:00:12,659 --> 00:00:18,803
+Um tanque estreito precisa de um costado muito alto, e um largo e baixo gasta muito nas tampas.
+
+4
+00:00:18,803 --> 00:00:24,800
+Sobre os dormentes você vê a chapa que se corta: o costado desenrolado e as duas tampas.
+
+5
+00:00:24,800 --> 00:00:31,928
+Mova o raio com o controle deslizante ou no gráfico, e observe como mudam a altura, a chapa e o custo.
+
+6
+00:00:31,928 --> 00:00:39,720
+Com Ir ao ótimo você chega ao tanque que usa menos material, e com Revelar solução você confere seu resultado.
+

@@ -187,6 +187,120 @@ export const DRON = {
   respuesta() { return { dsdt: 1.2, dthdt: 0.064 }; },
 };
 
+// Complementario 5 (vinculado con los Ejemplos 3 y 4). Estanque cilíndrico cerrado de agua potable de 1.000 L (1 m³), hecho de
+// plancha de acero inoxidable. Con radio r y altura h: V = πr²h = 1 y A(r, h) = 2πr² + 2πrh  =>  A(r) = 2πr² + 2V/r,  r > 0.
+// Mínimo en r = ∛(V/(2π)) ≈ 0,542 m, con h = 2r (la altura igual al diámetro) y A = 6πr² ≈ 5,54 m².
+export const ESTANQUE = {
+  V: 1, precio: 45000, // $ por m² de plancha de acero inoxidable de 1,5 mm, cortada y soldada
+  h(r) { return this.V / (Math.PI * r * r); },
+  area(r) { return 2 * Math.PI * r * r + (2 * this.V) / r; },
+  derivada(r) { return 4 * Math.PI * r - (2 * this.V) / (r * r); },
+  costo(r) { return this.precio * this.area(r); },
+  optimo() { const r = Math.cbrt(this.V / (2 * Math.PI)); return { r, h: this.h(r), area: this.area(r), costo: this.costo(r) }; },
+};
+
+// Complementario 6 (vinculado con el Ejemplo 4 y el Ejercicio 1.5). De un tronco de d = 40 cm de diámetro se aserra una viga de
+// sección rectangular b × h, con b² + h² = d². Su resistencia a la flexión es proporcional al módulo resistente W = b·h²/6.
+// W(b) = b(d² − b²)/6,  0 < b < d.  Máximo en b = d/√3 ≈ 23,1 cm, h = d·√(2/3) ≈ 32,7 cm (h/b = √2) y W ≈ 4.106 cm³.
+// La sección de mayor área es la cuadrada (b = h ≈ 28,3 cm), pero resiste un 8 % menos.
+export const VIGA = {
+  d: 40,
+  h(b) { return Math.sqrt(Math.max(0, this.d ** 2 - b * b)); },
+  modulo(b) { return (b * (this.d ** 2 - b * b)) / 6; },
+  derivada(b) { return (this.d ** 2 - 3 * b * b) / 6; },
+  area(b) { return b * this.h(b); },
+  optimo() { const b = this.d / Math.sqrt(3); return { b, h: this.h(b), modulo: this.modulo(b) }; },
+  cuadrada() { const b = this.d / Math.SQRT2; return { b, h: b, modulo: this.modulo(b) }; },
+};
+
+// Complementario 7 (vinculado con los Ejemplos 3 y 4). Con 24 m de malla se cierra un patio rectangular de acopio junto a la
+// fila de contenedores de la bodega, que hace de cuarto lado. Con x el fondo (los dos lados perpendiculares a los contenedores)
+// e y el frente: 2x + y = 24 y A(x, y) = x·y  =>  A(x) = x(24 − 2x),  0 < x < 12.  Máximo en x = 6 m, y = 12 m, A = 72 m².
+export const ACOPIO = {
+  L: 24,
+  y(x) { return this.L - 2 * x; },
+  area(x) { return x * this.y(x); },
+  derivada(x) { return this.L - 4 * x; },
+  optimo() { const x = this.L / 4; return { x, y: this.y(x), area: this.area(x) }; },
+};
+
+// Complementario 8 (vinculado con el Ejercicio 1.6 y el Problema complementario 4). Letrero de obra de 3 m de alto cuyo borde inferior queda
+// 2,4 m sobre los ojos de quien lo mira (ojos a 1,6 m del suelo; el letrero va de 4 a 7 m). A x m del pie del letrero,
+// θ(x) = arctan(5,4/x) − arctan(2,4/x),  x > 0.  θ′(x) = 2,4/(x² + 2,4²) − 5,4/(x² + 5,4²) = 0 en x = √(2,4·5,4) = 3,6 m,
+// donde tan θ = 5/12 y θ ≈ 22,6°.
+export const LETRERO = {
+  a: 2.4, b: 3, ojo: 1.6,
+  angulo(x) { return Math.atan((this.a + this.b) / x) - Math.atan(this.a / x); },
+  derivada(x) { const c = this.a + this.b; return this.a / (x * x + this.a ** 2) - c / (x * x + c * c); },
+  optimo() { const x = Math.sqrt(this.a * (this.a + this.b)); return { x, angulo: this.angulo(x) }; },
+};
+
+// Complementario 9 (vinculado con el Ejercicio 2.2 y el Ejemplo 8). En el galpón, un foco cuelga a 6 m del suelo. Un obrero de
+// 1,8 m se aleja de la vertical del foco a 1,4 m/s. Con x su distancia a esa vertical y s el largo de su sombra, por triángulos
+// semejantes s/1,8 = (x + s)/6  =>  s = 3x/7. Entonces ds/dt = (3/7)·dx/dt = 0,6 m/s, y la punta de la sombra, a x + s = 10x/7,
+// avanza a 2 m/s, esté donde esté el obrero.
+export const SOMBRA = {
+  H: 6, h: 1.8, v: 1.4,
+  x(t) { return this.v * t; },
+  s(t) { return (this.h * this.x(t)) / (this.H - this.h); },
+  punta(t) { return this.x(t) + this.s(t); },
+  dsdt() { return (this.h / (this.H - this.h)) * this.v; },
+  dpdt() { return (this.H / (this.H - this.h)) * this.v; },
+  instante: 5,  // x = 7 m, s = 3 m
+  fin: 7.5,     // x = 10,5 m, la punta a 15 m
+  respuesta() { return { dsdt: 0.6, dpdt: 2 }; },
+};
+
+// Complementario 10 (vinculado con el Ejercicio 2.3 y el Ejemplo 6). Un globo sonda se infla con helio a 2 L/s (2.000 cm³/s). Con r en cm,
+// V = (4/3)πr³  =>  dV/dt = 4πr²·dr/dt. Con r = 50 cm: dr/dt = 2.000/(4π·50²) = 1/(5π) ≈ 0,064 cm/s, y la superficie del látex,
+// S = 4πr², crece a dS/dt = 8πr·dr/dt = 2Q/r = 80 cm²/s. El globo sale con unos 90 cm de radio.
+export const GLOBO = {
+  Q: 2000,
+  tDeR(r) { return ((4 / 3) * Math.PI * r ** 3) / this.Q; },
+  V(t) { return this.Q * t; },
+  r(t) { return Math.cbrt((3 * this.V(t)) / (4 * Math.PI)); },
+  drdt(t) { const r = this.r(t); return this.Q / (4 * Math.PI * r * r); },
+  S(t) { return 4 * Math.PI * this.r(t) ** 2; },
+  dSdt(t) { return (2 * this.Q) / this.r(t); },
+  get t0() { return this.tDeR(15); },
+  get instante() { return this.tDeR(50); },  // ≈ 261,8 s
+  get fin() { return this.tDeR(90); },       // ≈ 1.527 s
+  respuesta() { return { drdt: 1 / (5 * Math.PI), dSdt: 80 }; },
+};
+
+// Complementario 11 (vinculado con el Ejercicio 2.4 y el Problema complementario 1). La piscina de lavado de los camiones mixer
+// mide 3 m de ancho y su fondo es una rampa que baja 1,5 m en 9 m de largo. Una manguera la llena a 0,18 m³/min. Con h la
+// profundidad junto al muro del fondo, el agua cubre x = 6h m de rampa y su volumen es V = ½·x·h·3 = 9h², así que
+// dV/dt = 18h·dh/dt. Con h = 0,5 m: dh/dt = 0,02 m/min (2 cm/min) y la orilla sube por la rampa a dx/dt = 6·dh/dt = 12 cm/min.
+export const PISCINA = {
+  W: 3, L: 9, D: 1.5, Q: 0.18,
+  get k() { return this.L / this.D; },
+  vol(h) { return 0.5 * this.k * h * h * this.W; },
+  h(t) { return Math.sqrt(Math.max(0, this.Q * t) / (0.5 * this.k * this.W)); },
+  x(t) { return this.k * this.h(t); },
+  dhdt(t) { const h = this.h(t); return h === 0 ? Infinity : this.Q / (this.k * this.W * h); },
+  dxdt(t) { return this.k * this.dhdt(t); },
+  instante: 12.5, // min: h = 0,5 m
+  fin: 112.5,     // min: h = 1,5 m, llena
+  respuesta() { return { dhdt: 0.02, dxdt: 0.12 }; },
+};
+
+// Complementario 12 (vinculado con el Ejercicio 2.2). Plataforma de tijera de 4 tramos con brazos de 2,5 m. En cada tramo los
+// pasadores de abajo están a x m y el tramo mide h = √(2,5² − x²) de alto: es la escalera del Ejercicio 2.2. La plataforma
+// queda a H = 4h sobre el chasis. El cilindro acerca los pasadores a 0,06 m/s. Con x = 2 m: h = 1,5 m, H = 6 m y
+// dH/dt = 4·(x/h)·0,06 = 0,32 m/s.
+export const TIJERA = {
+  n: 4, L: 2.5, v: 0.06, x0: 2.48,
+  x(t) { return this.x0 - this.v * t; },
+  h(t) { const x = this.x(t); return Math.sqrt(Math.max(0, this.L ** 2 - x * x)); },
+  H(t) { return this.n * this.h(t); },
+  dHdt(t) { return (this.n * this.x(t) * this.v) / this.h(t); },
+  angulo(t) { return Math.atan2(this.h(t), this.x(t)); },
+  instante: 8, // x = 2 m
+  fin: 16,     // x = 1,52 m, H ≈ 7,94 m
+  respuesta() { return { dHdt: 0.32, H: 6 }; },
+};
+
 // Cifras con el formato del idioma de la interfaz (es-CL: 1.024,5 · en-US: 1,024.5 · pt-BR: 1.024,5).
 // src/common/i18n.js deja el código regional en globalThis.__g4Locale; sin él (pruebas), se usa es-CL.
 const locale = () => globalThis.__g4Locale || 'es-CL';

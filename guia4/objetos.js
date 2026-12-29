@@ -142,6 +142,11 @@ export const UTILERIA = {
     ['industrial_storage_cart', 1.9, 27.6, -0.3, false, 0.12], ['utility_box_02', 0.28, 27.84, 3.14, false, 0.025], ['tool_cart', 1.68, 29.72, 0.4, false, 0.025]],
   autos: [['old_tyre', 13.2, -7.6, 0.3, true], ['old_tyre', 13.22, -7.57, 1.5, true, 0.165], ['metal_jerrycan_green', 14.1, -8.0, 0.8], ['metal_toolbox', 11.57, 11.2, -0.4],
     ['concrete_road_barrier_02', 15.0, -9.3, 0.15], ['concrete_road_barrier_02', 12.0, -9.6, -0.1], ['utility_box_01', 12.71, -8.89, 0.3]],
+  viga: [['dead_tree_trunk_02', -3.4, -0.6, 1.57], ['dead_tree_trunk', -2.35, 0.1, 1.52], ['dead_tree_trunk', -2.7, 0.55, 1.63], ['tree_stump_01', 3.6, -1.7, 0.4],
+    ['wooden_axe', 3.1, -0.85, 2.2], ['handsaw_wood', 2.6, 2.95, 0.7]],
+  sombra: [['worn_metal_rack', 3.4, -5.72, 0], ['worn_metal_rack', 4.35, -5.72, 0], ['worn_metal_rack', 5.3, -5.72, 0], ['worn_metal_rack', -10.65, 3.0, 1.57],
+    ['flood_lights', 9.7, 3.9, -0.7], ['cardboard_box_01', 4.2, -4.9, 0.4], ['industrial_storage_cart', 8.2, -4.6, 0.2]],
+  letrero: [['binoculars', -4.1, 1.1, 0.6, false, 0.9]],
 };
 
 // Pone la utilería de una estación dentro de su grupo. `suelo(x, z)` da la altura del terreno en coordenadas del mundo.

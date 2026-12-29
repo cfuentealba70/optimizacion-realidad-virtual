@@ -3,30 +3,30 @@
 Bienvenida, bienvenido a la obra.
 
 2
-00:00:03,203 --> 00:00:14,481
-En este terreno hay quince estaciones: once problemas de optimización y de razón de cambio de la guía que se pueden ver a escala real y cuatro problemas complementarios vinculados con ellos.
+00:00:03,203 --> 00:00:14,734
+En este terreno hay veintitrés estaciones: once problemas de optimización y de razón de cambio de la guía que se pueden ver a escala real y doce problemas complementarios vinculados con ellos.
 
 3
-00:00:14,481 --> 00:00:19,960
+00:00:14,734 --> 00:00:20,212
 Para ir a una estación, elígela en el menú de estaciones o camina hasta ella.
 
 4
-00:00:19,960 --> 00:00:26,875
+00:00:20,212 --> 00:00:27,127
 En el computador, arrastra con el ratón sobre la escena para girar la vista y usa la rueda para acercarte.
 
 5
-00:00:26,875 --> 00:00:36,077
+00:00:27,127 --> 00:00:36,329
 Con las gafas, camina con el joystick izquierdo, gira con el derecho y usa el menú que llevas a la izquierda: apunta y aprieta el gatillo.
 
 6
-00:00:36,077 --> 00:00:41,968
+00:00:36,329 --> 00:00:42,220
 Si un tablero te estorba, apúntalo y aprieta el botón lateral del mando para moverlo.
 
 7
-00:00:41,968 --> 00:00:50,997
+00:00:42,220 --> 00:00:51,250
 En cada estación hay un panel con las ecuaciones y un gráfico de la función, y puedes mover la variable del problema para ver cómo cambia todo a la vez.
 
 8
-00:00:50,997 --> 00:00:57,446
+00:00:51,250 --> 00:00:57,699
 Puedes repetir esta explicación cuando quieras, o desactivar la narración con el botón de narración.
 

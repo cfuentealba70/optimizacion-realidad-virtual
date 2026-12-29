@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:05,036
+No galpão do almoxarifado, um refletor está pendurado a seis metros do chão.
+
+2
+00:00:04,986 --> 00:00:14,614
+Um operário de um metro e oitenta se afasta da vertical do refletor caminhando a um vírgula quatro metros por segundo, e sua sombra se alonga sobre o piso.
+
+3
+00:00:14,614 --> 00:00:19,893
+A linha amarela vai do refletor até a ponta da sombra, passando pela cabeça do operário.
+
+4
+00:00:19,893 --> 00:00:25,585
+O problema pergunta com que rapidez a sombra se alonga e com que rapidez avança sua ponta.
+
+5
+00:00:25,585 --> 00:00:32,433
+Reproduza a caminhada ou mova o tempo, e ative Triângulos semelhantes para ver a relação entre as medidas.
+
+6
+00:00:32,433 --> 00:00:41,063
+Com Ir para xis igual a sete metros você chega ao instante do problema, e com Revelar resposta você confere seus resultados.
+

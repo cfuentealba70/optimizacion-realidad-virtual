@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:08,760
+A pine log forty centimeters in diameter arrives at the portable sawmill, and a beam with a rectangular cross-section is cut from it.
+
+2
+00:00:08,710 --> 00:00:13,311
+The diagonal of the section cannot exceed the diameter of the log.
+
+3
+00:00:13,311 --> 00:00:18,563
+The bending strength of the beam is proportional to the width times the square of the height.
+
+4
+00:00:18,563 --> 00:00:27,287
+Drag the orange point at the corner over the end of the log, or use the slider or the graph, and watch how the height and the strength change.
+
+5
+00:00:27,287 --> 00:00:32,699
+The Square section button shows the beam with the greatest area, for comparison.
+
+6
+00:00:32,699 --> 00:00:38,789
+With Go to optimum you reach the strongest beam, and with Reveal solution you check your result.
+

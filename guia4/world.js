@@ -43,6 +43,14 @@ const LAYOUT = [
   { id: 'cerco', pos: [74, -46], yaw: -1.015 },
   { id: 'roldana', pos: [32, 64], yaw: -2.678 },
   { id: 'dron', pos: [84, 28], yaw: -1.893 },
+  { id: 'estanque', pos: [-88, 2], yaw: Math.PI / 2 },
+  { id: 'viga', pos: [-110, 30], yaw: Math.PI / 2 },
+  { id: 'acopio', pos: [-80, -30], yaw: Math.PI / 2 },
+  { id: 'letrero', pos: [106.8, 87.2], yaw: 1.25 * Math.PI },
+  { id: 'sombra', pos: [70, 6], yaw: 0 },
+  { id: 'globo', pos: [-66, 54], yaw: 2.6 },
+  { id: 'piscina', pos: [-38, -62], yaw: 0 },
+  { id: 'tijera', pos: [-6, 79], yaw: Math.PI },
 ];
 const PLAZA = { pos: [0, 0], yaw: Math.PI };
 const PARAMS0 = new URLSearchParams(location.search);
@@ -579,8 +587,9 @@ function crearMenuVR() {
   const PPM = 760, W = Math.round(0.84 * PPM);
   const col = { optimizacion: [], razon: [] };
   for (const est of [...estaciones].sort((a, b) => ordenGuia(a) - ordenGuia(b))) (col[est.def.tipo] || col.optimizacion).push(est);
-  const m = 30, gap = 18, cw = (W - 2 * m - gap) / 2, bh = 40, paso = 47, y0 = 178;
   const filas = Math.max(1, col.optimizacion.length, col.razon.length);
+  // con muchas estaciones las filas se juntan, para que el menú no pase de un metro de alto
+  const m = 30, gap = 18, cw = (W - 2 * m - gap) / 2, bh = filas > 9 ? 34 : 40, paso = filas > 9 ? 39 : 47, y0 = 178;
   const yb = y0 + filas * paso + 12, H = Math.round(yb + bh + 86);
   const widgets = [{ type: 'toggle', id: 'plaza', x: m, y: 92, w: W - 2 * m, h: bh, fontScale: 0.42, label: 'Plaza de inicio', get: () => activa === null, set: () => irA(null) }];
   ['optimizacion', 'razon'].forEach((tipo, c) => col[tipo].forEach((est, i) => widgets.push({

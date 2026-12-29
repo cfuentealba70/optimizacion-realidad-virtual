@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:07,975
+In the site workshop, a closed cylindrical tank of one thousand liters for drinking water is built from stainless steel sheet.
+
+2
+00:00:07,925 --> 00:00:12,632
+The volume is fixed, so choosing the radius determines the height.
+
+3
+00:00:12,632 --> 00:00:18,949
+A narrow tank needs a very tall shell, and a wide, low one spends a lot on the lids.
+
+4
+00:00:18,949 --> 00:00:24,361
+On the sleepers you see the sheet to be cut: the unrolled shell and the two lids.
+
+5
+00:00:24,361 --> 00:00:31,236
+Move the radius with the slider or on the graph, and watch how the height, the sheet and the cost change.
+
+6
+00:00:31,236 --> 00:00:38,377
+With Go to optimum you reach the tank that uses the least material, and with Reveal solution you check your result.
+

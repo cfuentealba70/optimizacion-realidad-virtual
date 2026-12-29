@@ -11,3 +11,13 @@ asphalt: Asphalt031
 brick: Bricks085
 plaster: Plaster002
 sand: Ground054
+
+Texturas fotográficas de Poly Haven (https://polyhaven.com), licencia CC0 1.0 Universal (dominio público), en fotos/.
+Se descargaron a 1k y se llevaron a WebP de 512 px con tools/texturas/preparar.py (color, relieve y un mapa de
+oclusión, rugosidad y metal). Su tamaño real en metros está en fotos/indice.json y lo usa guia4/texturas.js.
+pine_bark: Pine Bark (Dimitrios Savva)
+corrugated_iron_02: Corrugated Iron 02 (Jenelle van Heerden, Sergej Majboroda)
+container_side: Container Side (Dimitrios Savva)
+plywood: Plywood (Rob Tuytel)
+brushed_concrete: Brushed Concrete (Dario Barresi, Dimitrios Savva)
+raw_plank_wall: Raw Plank Wall (Dimitrios Savva)

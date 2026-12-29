@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:03,121
+Junto ao caminho de acesso está a placa da obra.
+
+2
+00:00:03,071 --> 00:00:10,638
+Ela mede três metros de altura e sua borda inferior fica dois vírgula quatro metros acima dos olhos de quem a olha.
+
+3
+00:00:10,638 --> 00:00:17,034
+Muito perto do pé, a placa fica quase em cima e é vista de lado; muito longe, parece pequena.
+
+4
+00:00:17,034 --> 00:00:24,521
+As duas visadas saem dos olhos da pessoa até as bordas da placa, e o ângulo verde entre elas é o ângulo de visão.
+
+5
+00:00:24,521 --> 00:00:33,164
+Arraste o disco laranja aos pés da pessoa, ou use o controle deslizante ou o gráfico, e procure a distância em que esse ângulo é o maior.
+
+6
+00:00:33,164 --> 00:00:39,521
+Com Ir ao ótimo você chega a ela, e com Revelar solução você confere seu resultado.
+

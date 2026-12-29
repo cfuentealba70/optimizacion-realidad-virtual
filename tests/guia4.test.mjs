@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CISTERNA, CAJA, ARENA, POSTES, ONDAS, AVIONES, GRAVA, ESCALERA, DEPOSITO, AUTOS, CANALETA, CERCO, ROLDANA, DRON, num } from '../src/math/guia4.js';
+import { CISTERNA, CAJA, ARENA, POSTES, ONDAS, AVIONES, GRAVA, ESCALERA, DEPOSITO, AUTOS, CANALETA, CERCO, ROLDANA, DRON, ESTANQUE, VIGA, ACOPIO, LETRERO, SOMBRA, GLOBO, PISCINA, TIJERA, num } from '../src/math/guia4.js';
 
 const casi = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg}: esperado ${b}, obtenido ${a}`);
 const dnum = (f, x, h = 1e-6) => (f(x + h) - f(x - h)) / (2 * h);
@@ -88,6 +88,53 @@ const td = DRON.instante;
 casi(DRON.z(td), 16.5, 1e-12); casi(DRON.y(td), 15, 1e-12); casi(DRON.s(td), 25, 1e-12);
 casi(DRON.dsdt(td), 1.2, 1e-12, 'dron ds/dt'); casi(dnum((t) => DRON.s(t), td), 1.2, 1e-6);
 casi(DRON.dthdt(td), 0.064, 1e-12, 'dron dθ/dt'); casi(dnum((t) => DRON.angulo(t), td), 0.064, 1e-6);
+
+// Estanque cilíndrico (complementario 5)
+o = ESTANQUE.optimo();
+casi(o.r, Math.cbrt(1 / (2 * Math.PI)), 1e-12, 'estanque r'); casi(o.h, 2 * o.r, 1e-12, 'estanque h = 2r');
+casi(o.area, 6 * Math.PI * o.r ** 2, 1e-12, 'estanque A'); casi(o.area, 5.5358, 1e-4);
+for (const r of [0.3, 0.5, 0.8, 1.1]) casi(dnum((v) => ESTANQUE.area(v), r), ESTANQUE.derivada(r), 1e-5, 'estanque derivada');
+for (const r of [0.3, 0.53, 0.55, 1.2]) assert.ok(ESTANQUE.area(r) > o.area);
+
+// Viga del tronco (complementario 6)
+o = VIGA.optimo();
+casi(o.b, 40 / Math.sqrt(3), 1e-12, 'viga b'); casi(o.h / o.b, Math.SQRT2, 1e-12, 'viga h/b'); casi(o.modulo, 4105.6, 0.1, 'viga W');
+for (const b of [5, 15, 23, 35]) casi(dnum((v) => VIGA.modulo(v), b), VIGA.derivada(b), 1e-4, 'viga derivada');
+casi(VIGA.cuadrada().modulo / o.modulo, 0.9186, 1e-4, 'cuadrada resiste 8 % menos');
+for (const b of [10, 22, 24, 38]) assert.ok(VIGA.modulo(b) < o.modulo);
+
+// Patio de acopio (complementario 7)
+o = ACOPIO.optimo();
+casi(o.x, 6, 1e-12); casi(o.y, 12, 1e-12); casi(o.area, 72, 1e-12, 'acopio A');
+for (const x of [2, 5, 9]) casi(dnum((v) => ACOPIO.area(v), x), ACOPIO.derivada(x), 1e-6);
+
+// Letrero (complementario 8)
+o = LETRERO.optimo();
+casi(o.x, 3.6, 1e-12, 'letrero x'); casi(Math.tan(o.angulo), 5 / 12, 1e-12, 'letrero tan θ'); casi((o.angulo * 180) / Math.PI, 22.62, 0.01);
+for (const x of [1, 3, 5, 10]) casi(dnum((v) => LETRERO.angulo(v), x), LETRERO.derivada(x), 1e-6, 'letrero derivada');
+for (const x of [1, 3.5, 3.7, 12]) assert.ok(LETRERO.angulo(x) < o.angulo);
+
+// Sombra bajo el foco (complementario 9)
+casi(SOMBRA.x(SOMBRA.instante), 7, 1e-12); casi(SOMBRA.s(SOMBRA.instante), 3, 1e-12, 'sombra s');
+casi(SOMBRA.dsdt(), 0.6, 1e-12, 'sombra ds/dt'); casi(SOMBRA.dpdt(), 2, 1e-12, 'punta');
+casi(dnum((t) => SOMBRA.s(t), 3), 0.6, 1e-6); casi(dnum((t) => SOMBRA.punta(t), 6), 2, 1e-6);
+// la punta de la sombra está sobre la recta del foco a la cabeza
+{ const t = 4, x = SOMBRA.x(t), p = SOMBRA.punta(t); casi(SOMBRA.H * (1 - x / p), SOMBRA.h, 1e-12, 'sombra semejanza'); }
+
+// Globo sonda (complementario 10)
+{ const t = GLOBO.instante; casi(GLOBO.r(t), 50, 1e-9, 'globo r'); casi(GLOBO.drdt(t), 1 / (5 * Math.PI), 1e-12, 'globo dr/dt');
+  casi(GLOBO.dSdt(t), 80, 1e-9, 'globo dS/dt'); casi(dnum((v) => GLOBO.r(v), t), GLOBO.drdt(t), 1e-7); casi(dnum((v) => GLOBO.S(v), t), 80, 1e-5);
+  casi(GLOBO.r(GLOBO.fin), 90, 1e-9); }
+
+// Piscina de lavado (complementario 11)
+{ const t = PISCINA.instante; casi(PISCINA.h(t), 0.5, 1e-12, 'piscina h'); casi(PISCINA.x(t), 3, 1e-12);
+  casi(PISCINA.dhdt(t), 0.02, 1e-12, 'piscina dh/dt'); casi(PISCINA.dxdt(t), 0.12, 1e-12, 'piscina dx/dt');
+  casi(dnum((v) => PISCINA.h(v), t), 0.02, 1e-7); casi(PISCINA.vol(PISCINA.h(t)), PISCINA.Q * t, 1e-12);
+  casi(PISCINA.h(PISCINA.fin), 1.5, 1e-12, 'piscina llena'); }
+
+// Plataforma de tijera (complementario 12)
+{ const t = TIJERA.instante; casi(TIJERA.x(t), 2, 1e-12); casi(TIJERA.h(t), 1.5, 1e-12); casi(TIJERA.H(t), 6, 1e-12, 'tijera H');
+  casi(TIJERA.dHdt(t), 0.32, 1e-12, 'tijera dH/dt'); casi(dnum((v) => TIJERA.H(v), t), 0.32, 1e-6); }
 
 assert.equal(num(-0.0001, 2), '0,00');
 console.log('Pruebas de la Guía 4: todas correctas');

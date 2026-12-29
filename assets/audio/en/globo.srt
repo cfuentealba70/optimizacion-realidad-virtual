@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:08,839
+At the weather station of the site, a weather balloon is inflated with helium, which enters at two thousand cubic centimeters per second.
+
+2
+00:00:08,789 --> 00:00:16,409
+The volume always grows at the same rate, but the radius does not: the bigger the balloon, the more slowly it grows.
+
+3
+00:00:16,409 --> 00:00:24,893
+The problem asks how fast the radius grows when it is fifty centimeters, and how fast the surface of the balloon grows at that instant.
+
+4
+00:00:24,893 --> 00:00:30,851
+Play the inflation or move the time, and watch the curve of the radius flatten on the graph.
+
+5
+00:00:30,851 --> 00:00:38,231
+With Go to r equals fifty centimeters you reach the instant of the problem, and with Reveal answer you check your results.
+

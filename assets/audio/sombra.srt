@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:05,050
+En el galpón de la bodega, un foco cuelga a seis metros del suelo.
+
+2
+00:00:05,000 --> 00:00:14,068
+Un obrero de un metro ochenta se aleja de la vertical del foco caminando a uno coma cuatro metros por segundo, y su sombra se alarga sobre el piso.
+
+3
+00:00:14,068 --> 00:00:19,880
+La línea amarilla va del foco a la punta de la sombra, pasando por la cabeza del obrero.
+
+4
+00:00:19,880 --> 00:00:25,651
+El problema pregunta con qué rapidez se alarga la sombra y con qué rapidez avanza su punta.
+
+5
+00:00:25,651 --> 00:00:33,005
+Reproduce la caminata o mueve el tiempo, y activa Triángulos semejantes para ver la relación entre las medidas.
+
+6
+00:00:33,005 --> 00:00:40,678
+Con Ir a equis igual a siete metros llegas al instante del problema, y con Revelar respuesta compruebas tus resultados.
+

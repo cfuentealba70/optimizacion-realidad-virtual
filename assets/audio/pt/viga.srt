@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:07,948
+Na serraria portátil chega um tronco de pinho de quarenta centímetros de diâmetro, e dele se tira uma viga de seção retangular.
+
+2
+00:00:07,898 --> 00:00:11,781
+A diagonal da seção não pode passar do diâmetro do tronco.
+
+3
+00:00:11,781 --> 00:00:17,340
+A resistência da viga à flexão é proporcional à largura vezes o quadrado da altura.
+
+4
+00:00:17,340 --> 00:00:26,861
+Arraste o ponto laranja do canto sobre a face do tronco, ou use o controle deslizante ou o gráfico, e veja como mudam a altura e a resistência.
+
+5
+00:00:26,861 --> 00:00:31,183
+O botão Seção quadrada mostra a viga de maior área, para comparar.
+
+6
+00:00:31,183 --> 00:00:38,430
+Com Ir ao ótimo você chega à viga mais resistente, e com Revelar solução você confere seu resultado.
+

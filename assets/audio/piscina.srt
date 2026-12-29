@@ -1,0 +1,28 @@
+1
+00:00:00,100 --> 00:00:03,906
+Esta es la piscina donde se lavan los camiones mixer.
+
+2
+00:00:03,856 --> 00:00:12,752
+Mide tres metros de ancho y su fondo es una rampa que baja un metro y medio en nueve metros de largo; por ahí entra el minicargador a sacar el lodo.
+
+3
+00:00:12,752 --> 00:00:17,579
+Una manguera la llena a cero coma dieciocho metros cúbicos por minuto.
+
+4
+00:00:17,579 --> 00:00:24,361
+A medida que sube el agua, también avanza su orilla por la rampa, y el espejo de agua se agranda.
+
+5
+00:00:24,361 --> 00:00:33,550
+El problema pregunta con qué rapidez sube el agua cuando tiene medio metro de profundidad junto al muro del fondo, y con qué rapidez avanza la orilla.
+
+6
+00:00:33,550 --> 00:00:36,662
+Reproduce el llenado o mueve el tiempo.
+
+7
+00:00:36,662 --> 00:00:44,840
+Con Ir a hache igual a cero coma cinco metros llegas al instante del problema, y con Revelar respuesta compruebas tus resultados.
+

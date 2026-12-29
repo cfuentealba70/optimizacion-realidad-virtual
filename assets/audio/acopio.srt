@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:08,667
+Junto a la fila de contenedores de la bodega hay que cercar un patio rectangular para guardar materiales, con veinticuatro metros de malla.
+
+2
+00:00:08,617 --> 00:00:14,906
+Los contenedores hacen de cuarto lado, así que la malla cubre dos lados de fondo y un frente.
+
+3
+00:00:14,906 --> 00:00:19,188
+Un patio muy angosto o muy profundo encierra poca área.
+
+4
+00:00:19,188 --> 00:00:29,295
+Arrastra la esfera naranja de la esquina del cerco, o usa el deslizador o el gráfico, y observa cómo cambian el frente y el área, y cuántos pallets caben.
+
+5
+00:00:29,295 --> 00:00:35,545
+Con Ir al óptimo llegas al patio de mayor área, y con Revelar solución compruebas tu resultado.
+

@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:08,826
+En el aserradero portátil llega un tronco de pino de cuarenta centímetros de diámetro, y de él se saca una viga de sección rectangular.
+
+2
+00:00:08,776 --> 00:00:13,138
+La diagonal de la sección no puede pasar del diámetro del tronco.
+
+3
+00:00:13,138 --> 00:00:18,577
+La resistencia de la viga a la flexión es proporcional al ancho por el cuadrado del alto.
+
+4
+00:00:18,577 --> 00:00:27,912
+Arrastra el punto naranja de la esquina sobre la cara del tronco, o usa el deslizador o el gráfico, y mira cómo cambian el alto y la resistencia.
+
+5
+00:00:27,912 --> 00:00:33,125
+El botón Escuadría cuadrada muestra la viga de mayor área, para compararla.
+
+6
+00:00:33,125 --> 00:00:39,521
+Con Ir al óptimo llegas a la viga más resistente, y con Revelar solución compruebas tu resultado.
+

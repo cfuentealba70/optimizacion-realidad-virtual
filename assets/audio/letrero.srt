@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:03,800
+Junto al camino de acceso está el letrero de la obra.
+
+2
+00:00:03,750 --> 00:00:10,412
+Mide tres metros de alto y su borde inferior queda dos coma cuatro metros sobre los ojos de quien lo mira.
+
+3
+00:00:10,412 --> 00:00:17,300
+Muy cerca del pie, el letrero queda casi encima y se ve de canto; muy lejos, se ve pequeño.
+
+4
+00:00:17,300 --> 00:00:25,398
+Las dos visuales salen de los ojos de la persona hacia los bordes del letrero, y el ángulo verde entre ellas es el ángulo de visión.
+
+5
+00:00:25,398 --> 00:00:34,481
+Arrastra el disco naranja a los pies de la persona, o usa el deslizador o el gráfico, y busca la distancia donde ese ángulo es el mayor.
+
+6
+00:00:34,481 --> 00:00:39,946
+Con Ir al óptimo llegas a ella, y con Revelar solución compruebas tu resultado.
+

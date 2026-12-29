@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:03,800
+Next to the access road stands the site sign.
+
+2
+00:00:03,750 --> 00:00:09,734
+It is three meters tall and its lower edge is two point four meters above the eyes of the viewer.
+
+3
+00:00:09,734 --> 00:00:17,101
+Very close to its foot, the sign is almost overhead and is seen edge-on; very far away, it looks small.
+
+4
+00:00:17,101 --> 00:00:24,853
+The two sight lines go from the eyes of the person to the edges of the sign, and the green angle between them is the viewing angle.
+
+5
+00:00:24,853 --> 00:00:33,324
+Drag the orange disc at the feet of the person, or use the slider or the graph, and look for the distance where that angle is greatest.
+
+6
+00:00:33,324 --> 00:00:38,523
+With Go to optimum you reach it, and with Reveal solution you check your result.
+
